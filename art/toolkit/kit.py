@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT.parent / "assets" / "models"
 DRAFT = "--draft" in sys.argv
 LARGE = "--large" in sys.argv
+LOOK = "--look" in sys.argv  # characters: only pictures of the detailed pieces, in seconds
 _loose = {}
 _node = {}
 _clock = [time.time()]
@@ -451,6 +452,20 @@ class Shader:
     def cells(self, scale, stretch=(1, 1, 1), feature="F1"):
         return self.node("ShaderNodeTexVoronoi", {"Vector": self.coords(stretch), "Scale": scale}, feature=feature)
 
+    def dabs(self, scale, stretch=(1, 1, 1), soft=0.4):
+        """Overlapping brush strokes, each with its own value from 0 to 1."""
+        at = self.coords(stretch)
+        wobble = self.node("ShaderNodeTexNoise", {"Vector": at, "Scale": scale * 0.7, "Detail": 2.0}, output="Color")
+        push = self.node("ShaderNodeVectorMath", {0: wobble, "Scale": 0.9 / scale}, operation="SCALE")
+        moved = self.node("ShaderNodeVectorMath", [at, push], operation="ADD")
+        cell = self.node("ShaderNodeTexVoronoi", {"Vector": moved, "Scale": scale, "Smoothness": soft},
+                         output="Color", feature="SMOOTH_F1")
+        return self.node("ShaderNodeSeparateColor", [cell], output=0)
+
+    def mask(self, name):
+        """A value from 0 to 1 that was painted on the points of the mesh."""
+        return self.node("ShaderNodeAttribute", output="Fac", attribute_name=name)
+
     def cavity(self, distance=0.03):
         """1 in crevices and contact areas, 0 in the open."""
         ao = self.node("ShaderNodeAmbientOcclusion", {"Distance": distance}, output="AO", samples=16)
@@ -569,16 +584,7 @@ def paint(name, color, light=None, dark=None, accent=None, rough=0.62, metal=0.0
     s = Shader(name)
     light, dark = light or shift(color, 0.34), dark or shift(color, -0.55)
 
-    def dabs(scale, stretch, soft):
-        at = s.coords(stretch)
-        wobble = s.node("ShaderNodeTexNoise", {"Vector": at, "Scale": scale * 0.7, "Detail": 2.0}, output="Color")
-        push = s.node("ShaderNodeVectorMath", {0: wobble, "Scale": 0.9 / scale}, operation="SCALE")
-        moved = s.node("ShaderNodeVectorMath", [at, push], operation="ADD")
-        cell = s.node("ShaderNodeTexVoronoi", {"Vector": moved, "Scale": scale, "Smoothness": soft},
-                      output="Color", feature="SMOOTH_F1")
-        return s.node("ShaderNodeSeparateColor", [cell], output=0)
-
-    broad, fine = dabs(dab, grain, 0.45), dabs(dab * 2.7, (grain[0] * 0.6, 1, 1), 0.3)
+    broad, fine = s.dabs(dab, grain, 0.45), s.dabs(dab * 2.7, (grain[0] * 0.6, 1, 1), 0.3)
     mottle = s.noise(dab * 0.3, 3, 0.5)
     bristle = s.noise(dab * 7, 2, 0.6, stretch=(grain[0] * 0.25, 1, 1))
     normal = s.node("ShaderNodeNewGeometry", output="Normal")
@@ -826,12 +832,22 @@ def _export_looseness(me):
     me.uv_layers.active_index = 0
 
 
-def _bake(ob, folder, size, bleed=None):
+def _shift_points(ob, by):
+    co = np.empty(len(ob.data.vertices) * 3, "f4")
+    ob.data.vertices.foreach_get("co", co)
+    ob.data.vertices.foreach_set("co", co + by.ravel())
+    ob.data.update()
+
+
+def _bake(ob, folder, size, bleed=None, high=None, reach=0.004, shade=None, apart=None):
     """Bake base colour, packed AO/roughness/metal, normals and optional emission.
-    bleed: how many pixels the colours run on past the UV islands."""
+    bleed: how many pixels the colours run on past the UV islands.
+    high: a detailed version of ob to take everything from, at most reach metres away from it.
+    shade: how far away things still darken each other.
+    apart: how far to move each point of ob and of high meanwhile, so that no part takes the colours of its neighbour."""
     scene = bpy.context.scene
     _use_gpu(scene, 8 if DRAFT else 32)
-    mats = [m for m in ob.data.materials if m]
+    mats = [m for m in (high or ob).data.materials if m]
     jobs = [("basecolor", "EMIT"), ("orm", "EMIT"), ("normal", "NORMAL")]
     if any(m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value > 0 for m in mats):
         jobs.append(("emission", "EMIT"))
@@ -855,7 +871,7 @@ def _bake(ob, folder, size, bleed=None):
         extra["emission"].inputs["Strength"].default_value = \
             1.0 if bsdf.inputs["Emission Strength"].default_value > 0 else 0.0
         ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
-        ao.inputs["Distance"].default_value = max(ob.dimensions) * 0.12
+        ao.inputs["Distance"].default_value = shade or max(ob.dimensions) * 0.12
         pack = nt.nodes.new("ShaderNodeCombineColor")
         nt.links.new(ao.outputs["AO"], pack.inputs[0])
         feed(bsdf.inputs["Roughness"], pack.inputs[1])
@@ -865,6 +881,42 @@ def _bake(ob, folder, size, bleed=None):
         nt.nodes.active = target
         rigs.append((nt, bsdf, out, extra, target, [*extra.values(), ao, pack, target]))
 
+    receiver, options = None, {}
+    if high:  # the pictures belong to a plain material on the light mesh
+        plain_mat = bpy.data.materials.new("Receiver")
+        plain_mat.use_nodes = True
+        receiver = plain_mat.node_tree.nodes.new("ShaderNodeTexImage")
+        plain_mat.node_tree.nodes.active = receiver
+        ob.data.materials.clear()
+        ob.data.materials.append(plain_mat)
+        for o in bpy.context.view_layer.objects:
+            o.select_set(o in (ob, high))
+        bpy.context.view_layer.objects.active = ob
+        options = dict(use_selected_to_active=True, cage_extrusion=reach, max_ray_distance=reach * 2.5)
+    if apart:  # how the parts darken each other has to be known before they are moved apart
+        dark = high.data.attributes.new("kit_shade", "FLOAT_COLOR", "POINT")
+        high.data.color_attributes.active_color = dark
+        for o in bpy.context.view_layer.objects:
+            o.select_set(o is high)
+        bpy.context.view_layer.objects.active = high
+        for nt, _, out, extra, _, temp in rigs:
+            light = nt.nodes.new("ShaderNodeEmission")
+            nt.links.new(next(n for n in temp if n.type == "AMBIENT_OCCLUSION").outputs["AO"], light.inputs["Color"])
+            nt.links.new(light.outputs[0], out.inputs["Surface"])
+            temp.append(light)
+        was_hidden, ob.hide_render = ob.hide_render, True
+        bpy.ops.object.bake(type="EMIT", target="VERTEX_COLORS")
+        ob.hide_render = was_hidden
+        for nt, _, _, _, _, temp in rigs:
+            stored = nt.nodes.new("ShaderNodeAttribute")
+            stored.attribute_name = "kit_shade"
+            nt.links.new(stored.outputs["Fac"], next(n for n in temp if n.type == "COMBINE_COLOR").inputs[0])
+            temp.append(stored)
+        _shift_points(ob, apart[0])
+        _shift_points(high, apart[1])
+        for o in (ob, high):
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = ob
     images = {}
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("*.png"):
@@ -875,10 +927,14 @@ def _bake(ob, folder, size, bleed=None):
         for nt, bsdf, out, extra, target, _ in rigs:
             target.image = img
             nt.links.new((bsdf if kind == "NORMAL" else extra[key]).outputs[0], out.inputs["Surface"])
+        if receiver:
+            receiver.image = img
         if bleed:
-            bpy.ops.object.bake(type=kind, margin=bleed, margin_type="EXTEND", use_clear=True)
+            bpy.ops.object.bake(type=kind, margin=bleed, margin_type="EXTEND", use_clear=True, **options)
         else:
-            bpy.ops.object.bake(type=kind, margin=max(4, size // 128), use_clear=True)
+            bpy.ops.object.bake(type=kind, margin=max(4, size // 128), use_clear=True, **options)
+        if high and key in ("orm", "emission"):  # soft pictures that nobody can tell from big ones
+            img.scale(size // (2 if key == "orm" else 4), size // (2 if key == "orm" else 4))
         img.filepath_raw = str(folder / f"{key}.png")
         img.file_format = "PNG"
         img.save()
@@ -887,6 +943,9 @@ def _bake(ob, folder, size, bleed=None):
         nt.links.new(bsdf.outputs[0], out.inputs["Surface"])
         for n in temp:
             nt.nodes.remove(n)
+    if apart:
+        _shift_points(ob, -apart[0])
+        _shift_points(high, -apart[1])
     strength = max(m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value for m in mats)
     return images, strength
 
