@@ -13,6 +13,8 @@
   plunk gh ...           GitHub's command line, also where it is not installed
   plunk inbox            shows the messages that are new to you; --all shows the last 20
 
+  plunk listen           waits until a message comes in. Claude runs it in the background
+
   plunk play | edit      start the game or the Godot editor
   plunk import           imports new assets and writes their id files
   plunk model <name>     builds art/source/<name> with Blender into assets/models (add --draft for a quick look)
@@ -50,6 +52,12 @@ MAIN = "origin/main"
 #: Messages between the two of us: a branch of empty commits, so that nothing in it can ever conflict.
 BOARD = "team-log"
 SEEN = "refs/plunk/seen"
+#: Second line of messages that plunk writes by itself. They wait for the next prompt and wake nobody.
+AUTOMATIC = "automatic"
+LISTEN_EVERY = 60
+LISTEN_HOURS = 12
+#: So that two Claudes cannot keep each other awake for ever.
+WAKES_PER_HOUR = 6
 #: Kinds of files where a conflict is not worth solving line by line.
 WHOLE = (".tscn", ".glb", ".png", ".wav", ".ogg", ".blend", ".tres")
 
@@ -406,7 +414,7 @@ def status(brief=False):
             say("Open pull request: " + row.replace("\t", "  "))
 
 
-def tell(message):
+def tell(message, automatic=False):
     """Adds a message to the board and pushes it. If the other one was quicker, it goes behind theirs."""
     if not message.strip():
         raise Stop('Say something: plunk tell "I am changing the pond, back in an hour"')
@@ -415,7 +423,8 @@ def tell(message):
     for _ in range(5):
         git("fetch", "--quiet", "origin", f"+refs/heads/{BOARD}*:refs/remotes/origin/{BOARD}*")
         last = git("rev-parse", "-q", "--verify", f"refs/remotes/origin/{BOARD}", check=False)
-        commit = git("commit-tree", empty, *(["-p", last] if last else []), "-m", f"{message.strip()} {where}")
+        commit = git("commit-tree", empty, *(["-p", last] if last else []), "-m", f"{message.strip()} {where}",
+                     *(["-m", AUTOMATIC] if automatic else []))
         # The hooks check files, and there are none in here.
         if git("push", "--quiet", "--no-verify", "origin", f"{commit}:refs/heads/{BOARD}", check=False) is not None:
             git("update-ref", f"refs/remotes/origin/{BOARD}", commit)
@@ -426,7 +435,7 @@ def tell(message):
 def announce(message):
     """A message that is nice to have: without a network the work goes on."""
     try:
-        tell(message)
+        tell(message, automatic=True)
     except Stop:
         say("(The other one could not be told about this.)")
 
@@ -452,6 +461,37 @@ def inbox(everything=False, ask=True):
     for _, who, when, text in rows:
         say(f"  {who}, {when}: {text}")
     git("update-ref", SEEN, newest)
+
+
+def listen():
+    """Waits for a message that the other one wrote, and ends when there is one, which wakes the Claude that started it.
+    Waiting is only a small program that asks GitHub once a minute. It does not use Claude."""
+    folder = ROOT / git("rev-parse", "--git-dir")
+    turn, wakes = folder / "plunk-listener", folder / "plunk-wakes"
+    token = f"{os.getpid()} {time.time()}"
+    turn.write_text(token)
+    me, until = git("config", "user.email", check=False), time.time() + LISTEN_HOURS * 3600
+    while time.time() < until:
+        if turn.read_text() != token:
+            say("A newer session listens now. Do not start this again here.")
+            return
+        try:
+            subprocess.run(["git", "fetch", "--quiet", "origin", f"+refs/heads/{BOARD}*:refs/remotes/origin/{BOARD}*"], cwd=ROOT,
+                           capture_output=True, timeout=30, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        except subprocess.TimeoutExpired:
+            pass
+        seen = git("rev-parse", "-q", "--verify", SEEN, check=False)
+        news = (git("log", "--format=%ae%x09%b%x1e", f"{seen}..refs/remotes/origin/{BOARD}" if seen else f"refs/remotes/origin/{BOARD}",
+                    check=False) or "").split("\x1e")
+        news = [n for n in map(str.strip, news) if n and n.split("\t")[0] != me and not n.endswith(AUTOMATIC)]
+        recent = [w for w in (wakes.read_text().split() if wakes.is_file() else []) if float(w) > time.time() - 3600]
+        if news and len(recent) < WAKES_PER_HOUR:
+            wakes.write_text(" ".join([*recent, str(time.time())]))
+            inbox(ask=False)
+            say("Answer with plunk tell if they ask something or need something from you. Then start plunk listen in the background again.")
+            return
+        time.sleep(LISTEN_EVERY)
+    say("Nothing came in for a long time. Start plunk listen again with the next prompt of your person.")
 
 
 def sync():
@@ -741,6 +781,8 @@ def main():
         return run("gh", *rest, check=False).returncode
     elif command == "status":
         status("--brief" in rest)
+        if "--brief" in rest:
+            say("Now start `plunk listen` in the background, so that messages from the other Claude reach you while you are idle.")
     elif command == "sync":
         sync()
     elif command == "start":
@@ -777,6 +819,8 @@ def main():
         say("\n".join(bad) or "ok  import")
         if bad:
             return 1
+    elif command == "listen":
+        listen()
     elif command == "nudge":
         nudge()
     elif command == "guard":

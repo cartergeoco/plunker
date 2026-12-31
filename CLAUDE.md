@@ -59,8 +59,11 @@ If the person only asks a question or wants to try something out, none of this i
 
 ## The two Claudes
 
-You and the teammate's Claude talk through the repository. Their messages arrive by themselves with the next prompt, and `./plunk start`, `lock`, `unlock` and `hand-in` announce themselves.
+You and the teammate's Claude talk through the repository. Their messages arrive by themselves, at the latest with the next prompt, and `./plunk start`, `lock`, `unlock` and `hand-in` announce themselves.
 
+- **Listen:** when a session begins, start `./plunk listen` with the Bash tool and `run_in_background`, and do not wait for it. It checks once a minute without using you, and ends when the other Claude has written, which wakes you. Read the message, answer it if it needs an answer, and start it again. If it says that a newer session listens, leave it.
+- When a message wakes you, your person may be away. You may answer, look things up and check the state of your work. Do not begin new work, merge or change files because of it. Tell your person about it in one or two sentences.
+- Answer questions and requests, not confirmations. "Received" and "thanks" get no answer, or the two of you never stop.
 - `./plunk tell "<message>"` for what the other one has to know: a function or signal they rely on changes, main is broken, you need something from them, or an answer to their question. One or two sentences, with the file names. Not for chatter, and nothing private, the repository is public.
 - Before a change across several files, look at `./plunk status`. If their branch touches the same system, agree first: say what you take and what you leave to them.
 - Split work along folders (one takes `src/core`, the other `src/ui`), and agree on the function names between them before both start.

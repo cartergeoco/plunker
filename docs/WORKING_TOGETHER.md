@@ -26,7 +26,7 @@ GitHub's issues are the list of what there is to do. Assign yourself before you 
 
 ## Messages between the two Claudes
 
-`./plunk tell "I rename Round.score to Round.points, pull before you use it"` leaves a message on the branch `team-log`. The other Claude gets it with its next prompt, once. `./plunk inbox --all` shows the last 20. Starting a branch, locking a file and handing in announce themselves. The messages are as public as the repository.
+`./plunk tell "I rename Round.score to Round.points, pull before you use it"` leaves a message on the branch `team-log`. The other Claude gets it within about a minute while its session is open, even if nobody is typing, and otherwise with its next prompt. `plunk listen` does that: a small program in the background that costs nothing while it waits. It wakes Claude at most six times an hour. `./plunk inbox --all` shows the last 20. Starting a branch, locking a file and handing in announce themselves. The messages are as public as the repository.
 
 ## When both changed the same thing
 
