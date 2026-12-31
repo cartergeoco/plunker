@@ -32,7 +32,7 @@ The person asked you to make this computer ready to work on this repository. Go 
 5. **Invitation**, if setup lists it: give the person the link and ask them to accept it.
 6. Run `./plunk setup` again until it ends with "Ready". Then run `./plunk check`, which has to pass.
 7. Say hello, which also proves that pushing works: `./plunk tell "Set up and ready"`.
-8. Tell the person: the game starts with `Play.command` (Mac) or `Play.cmd` (Windows). From now on they open Claude **in the plunker folder**, because only there it gets the teammate's messages and the project's skills. Then they just say what they want to change. Claude takes care of branches, syncing, locking and pull requests by itself, and asks before it merges. Blender 5.3 is only needed for new 3D models, from https://www.blender.org/download/.
+8. Tell the person: the game starts with `Play.command` (Mac) or `Play.cmd` (Windows). From now on they open Claude **in the plunker folder**, because only there it has the project's skills and hooks. One session stays open for messages with the teammate's Claude: they type `/messages` in it once. In any other they just say what they want to change. Claude takes care of branches, syncing, locking and pull requests by itself, and asks before it merges. Blender 5.3 is only needed for new 3D models, from https://www.blender.org/download/.
 
 If a step fails, read the message, it says what to do. Do not go around it by changing global settings or by switching off checks.
 
@@ -64,7 +64,7 @@ In PowerShell it is `.\plunk` instead of `./plunk`.
 
 GitHub then tests the pull request on Windows and on a Mac, exports both games, plays them and keeps pictures and builds for two weeks. [docs/WORKING_TOGETHER.md](docs/WORKING_TOGETHER.md) explains the rest, [docs/DESIGN.md](docs/DESIGN.md) the game.
 
-The two Claudes leave each other messages with `./plunk tell "..."`. New ones show up in the other session with its next prompt.
+The two Claudes leave each other messages with `./plunk tell "..."`. Keep one session open for them and type `/messages` in it.
 
 Models and sounds come out of scripts in `art`. For those, install [Blender](https://www.blender.org) 5.3 (Mac: `brew install --cask blender`) and ask Claude for "a new model" (`/make-asset`). [docs/STYLE.md](docs/STYLE.md) is the style guide.
 
