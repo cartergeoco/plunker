@@ -55,4 +55,4 @@ GitHub checks it once more and puts both games on the releases page.
 
 ## Emergencies
 
-`PLUNK_ALLOW_MAIN=1` in front of a Git command lets it commit or push to main directly. It is for a broken main, not for a hurry.
+GitHub refuses direct pushes to main, for both of us: a pull request with green checks is the only way in. If main is broken, `git revert <commit>` on a new branch and hand that in. Only the owner can pause the rule, in the repository's settings under Rules.

@@ -1,6 +1,7 @@
 """Makes every sound of the game out of arithmetic, so that nothing needs a licence.
 
-Run: python art/make_sounds.py      (needs numpy and ffmpeg)
+Run: plunk sounds             all of them
+     plunk sounds splash quack  only these
 """
 import subprocess
 import sys
@@ -12,6 +13,8 @@ import numpy as np
 RATE = 44100
 OUT = Path(__file__).resolve().parent.parent / "assets" / "audio"
 dice = np.random.default_rng(5)
+wanted = set(sys.argv[1:])
+made = set()
 
 
 def time(seconds):
@@ -68,6 +71,9 @@ def close(sound, peak):
 
 
 def save(name, sound, ogg=False):
+    if wanted and name not in wanted:
+        return
+    made.add(name)
     OUT.mkdir(parents=True, exist_ok=True)
     data = (np.clip(sound, -1, 1) * 32767).astype("<i2")
     path = OUT / f"{name}.wav"
@@ -207,5 +213,6 @@ if __name__ == "__main__":
     shots()
     pond()
     music()
-    print(f"{len(list(OUT.glob('*.wav')) + list(OUT.glob('*.ogg')))} sounds in {OUT}")
-    sys.exit(0)
+    print(f"Made {', '.join(sorted(made)) or 'nothing'} in {OUT}")
+    if wanted - made:
+        sys.exit(f"There is no sound called {', '.join(sorted(wanted - made))}")

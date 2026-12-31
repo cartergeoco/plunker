@@ -53,4 +53,6 @@ You and the teammate's Claude talk through the repository. Their messages arrive
 
 ## Models and sounds
 
-`./plunk model <name>` builds `art/source/<name>/build.py` with Blender 5.3 into `assets/models`. Use `--draft` while trying things. Never change a `.glb` by hand, the next build would undo it. Look at the pictures from all sides and read the report next to `build.py`. The toolkit itself (`art/toolkit/kit.py`, `make.py`, `soundness.py`) is not in the repository, Carter has it. `python art/make_sounds.py` makes all sounds (needs numpy and ffmpeg).
+`./plunk model <name>` builds `art/source/<name>/build.py` with Blender 5.3 into `assets/models`. Use `--draft` while trying things. Never change a `.glb` by hand, the next build would undo it. Look at the pictures from all sides and read the report next to `build.py`. `./plunk sounds` makes the sounds.
+
+For any new or changed model or sound, use the skill `make-asset` and follow `docs/STYLE.md`, so that it looks like it came from the same hand.

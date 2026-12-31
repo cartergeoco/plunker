@@ -14,6 +14,7 @@
   plunk play | edit      start the game or the Godot editor
   plunk import           imports new assets and writes their id files
   plunk model <name>     builds art/source/<name> with Blender into assets/models (add --draft for a quick look)
+  plunk sounds [name ..] makes the sounds of art/make_sounds.py, all or only these
   plunk build            exports the game for this computer into build/ (--smoke also plays it)
 
 Needs Python 3.9 or newer and Git, nothing else.
@@ -177,6 +178,19 @@ def get_templates():
             for name in [*wanted, "version.txt"]:
                 with packed.open(f"templates/{name}") as source, open(home / name, "wb") as target:
                     shutil.copyfileobj(source, target)
+
+
+def python_with_numpy():
+    """A Python of our own in tools/python, because a Mac does not let anyone add packages to its own."""
+    if not shutil.which("ffmpeg"):
+        raise Stop("ffmpeg is missing. Run: " + ("brew install ffmpeg" if MAC else "winget install Gyan.FFmpeg"))
+    home = ROOT / "tools" / "python"
+    python = home / ("Scripts/python.exe" if WINDOWS else "bin/python")
+    if not python.is_file():
+        run(sys.executable, "-m", "venv", home)
+    if run(python, "-c", "import numpy", quiet=True, check=False).returncode:
+        run(python, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "numpy")
+    return python
 
 
 def import_assets():
@@ -545,14 +559,14 @@ def open_app(*args):
 def hook(name, args):
     """What .githooks calls."""
     if name == "pre-commit":
-        if branch() == "main" and os.environ.get("PLUNK_ALLOW_MAIN") != "1":
+        if branch() == "main":
             raise Stop("Work goes on a branch, and your changes come along: plunk start <topic>")
         bad = lint.problems()
         if bad:
             raise Stop("Not committed:\n" + "\n".join("  " + b for b in bad))
     elif name == "pre-push":
         refs = [line.split() for line in sys.stdin.read().splitlines()]
-        if any(len(ref) > 2 and ref[2] == "refs/heads/main" for ref in refs) and os.environ.get("PLUNK_ALLOW_MAIN") != "1":
+        if any(len(ref) > 2 and ref[2] == "refs/heads/main" for ref in refs):
             raise Stop("main only changes through pull requests: plunk hand-in")
 
 
@@ -612,9 +626,9 @@ def main():
         if bad:
             return 1
     elif command == "model":
-        if not (ROOT / "art" / "toolkit" / "make.py").is_file():
-            raise Stop("The modelling toolkit is not in this repository. Ask Carter for art/toolkit (kit.py, make.py, soundness.py).")
         return run(sys.executable, ROOT / "art" / "toolkit" / "make.py", *rest, check=False).returncode
+    elif command == "sounds":
+        return run(python_with_numpy(), ROOT / "art" / "make_sounds.py", *rest, check=False).returncode
     elif command == "build":
         shots = next((r.partition("=")[2] for r in rest if r.startswith("--shots=")), None)
         build("--smoke" in rest, shots, "--software" in rest)

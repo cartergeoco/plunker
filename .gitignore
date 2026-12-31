@@ -4,6 +4,7 @@
 
 # Made by plunk
 tools/godot/
+tools/python/
 build/*
 screenshots/*
 !build/.gdignore
@@ -13,11 +14,6 @@ __pycache__/
 # Everything in art/source comes out of its build.py
 art/source/*/*
 !art/source/*/build.py
-
-# The modelling toolkit, which is not published
-art/toolkit/kit.py
-art/toolkit/make.py
-art/toolkit/soundness.py
 
 # Systems and editors
 .DS_Store

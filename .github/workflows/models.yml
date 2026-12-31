@@ -1,0 +1,38 @@
+name: Models
+
+# The toolkit has to build on a Mac as well. The pictures show what came out.
+on:
+  pull_request:
+    paths: ["art/**", ".github/workflows/models.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: models-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: Build models on a Mac
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install --cask blender
+      - run: which ffmpeg || brew install ffmpeg
+      # A hard surface and a soft body use most of the toolkit between them.
+      - run: ./plunk model apple --draft
+      - run: ./plunk model duck --draft
+      - run: ./plunk sounds click pond
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: models
+          path: |
+            art/source/*/preview.png
+            art/source/*/report.md
+            art/source/*/build.log
+          if-no-files-found: ignore
+          retention-days: 14

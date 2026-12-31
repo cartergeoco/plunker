@@ -55,4 +55,6 @@ GitHub then tests the pull request on Windows and on a Mac, exports both games, 
 
 The two Claudes leave each other messages with `./plunk tell "..."`. New ones show up in the other session with its next prompt.
 
+Models and sounds come out of scripts in `art`. For those, install [Blender](https://www.blender.org) 5.3 (Mac: `brew install --cask blender`) and ask Claude for "a new model" (`/make-asset`). [docs/STYLE.md](docs/STYLE.md) is the style guide.
+
 Claude reads [CLAUDE.md](CLAUDE.md) by itself. Ask it to "sync up" or "hand in", or type `/sync-up` and `/hand-in`.
