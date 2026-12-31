@@ -20,4 +20,9 @@ The look of High On Life and Rick and Morty, with characters of our own: odd, fu
 
 ## Sound
 
-Wood, water and a thumb piano. Short, dry and soft, no synthesizer leads, no voices. Loudness against the others: shot and catch 0.8, splash and thud 0.6, clicks 0.4. The music is in A, so melodic sounds use `note(step)`.
+Real recordings, close and dry, softened like the models: no sharp clicks, little hiss, a bit of weight at the bottom. No music or voices yet.
+
+- What is heard often is quiet and comes in many variations (eight per kind of footstep), so that running never sounds like a machine.
+- Loudness of the player, from quiet to loud: crouched steps, steps, clothes, jump and dodge, landings. Speed and height of the fall change it in the game, in `src/audio/player_audio.gd`.
+- A sound starts within 5 ms of its file, so that it answers the button.
+- Echo belongs to the place, not into the file.

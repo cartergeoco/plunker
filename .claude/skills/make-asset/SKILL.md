@@ -17,9 +17,10 @@ Read `docs/STYLE.md` first. Build start to finish: a script that ran is not proo
 
 ## A sound
 
-1. Add it to `art/make_sounds.py`, built from the helpers at its top (`time`, `noise`, `sweep`, `fade`, `pluck`, `lay`, `close`).
-2. `./plunk sounds <name>` writes only that one.
-3. `./plunk import`, and add it to `SHOTS` in `src/audio/sounds.gd`. You cannot hear it, so ask the person to listen.
+1. Find a recording whose licence lets anyone pass the file on, because the repository is public: CC0, for example from freesound.org. Not ElevenLabs or most sound libraries, whose terms forbid handing out the single files. Put it into `art/source/<group>_sounds/` and its author into `docs/CREDITS.md`.
+2. Add a function to `art/make_sounds.py` that cuts it out (`hit`, `piece`), softens it (`softened`, `band`), layers it (`mix`, `thump`) and brings it to a loudness (`level`), and add it to `SOUNDS`. Each `yield` is one variation.
+3. `./plunk sounds <name>` writes only that one, `./plunk import` brings it into Godot. The player's sounds are listed in `VARIATIONS` in `src/audio/player_audio.gd`.
+4. You cannot hear it. Look at waveform and spectrum, record the game with `--write-movie`, and ask the person to listen.
 
 ## The toolkit, `art/toolkit/kit.py`
 

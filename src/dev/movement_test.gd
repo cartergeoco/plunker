@@ -10,6 +10,7 @@ const HELP: String = "WASD move    Mouse look    Shift sprint    Space jump    C
 @export var player: Player
 @export var view: PlayerView
 @export var controls: PlayerControls
+@export var audio: PlayerAudio
 @export var start: Marker3D
 
 var save: SaveFile = SaveFile.new()
@@ -22,6 +23,7 @@ var _checking: bool = false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().auto_accept_quit = false
 	_checking = "--check" in OS.get_cmdline_user_args()
 	if _checking:
 		save = SaveFile.new(MovementCheck.SAVE)
@@ -40,7 +42,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not _checking:
 		pause()
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
-		save.write()
+		_quit()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -104,6 +106,12 @@ func resume() -> void:
 	controls.active = true
 
 
+func _quit() -> void:
+	save.write()
+	await audio.fall_silent()
+	get_tree().quit()
+
+
 func _apply_settings() -> void:
 	controls.sensitivity = save.sensitivity
 	view.fov = save.fov
@@ -160,9 +168,7 @@ func _build_pages() -> void:
 	_slider(rows, "Look speed", 0.25, 3.0, 0.05, save.sensitivity, func(to: float) -> void: save.sensitivity = to)
 	_slider(rows, "Field of view", 55.0, 85.0, 1.0, save.fov, func(to: float) -> void: save.fov = to)
 	_slider(rows, "Camera movement", 0.0, 1.0, 0.05, save.view_motion, func(to: float) -> void: save.view_motion = to)
-	_button(rows, "Quit", func() -> void:
-		save.write()
-		get_tree().quit())
+	_button(rows, "Quit", _quit)
 
 
 func _button(into: Control, text: String, action: Callable) -> Button:

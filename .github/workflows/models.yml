@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: brew install --cask blender
-      - run: ./plunk sounds click pond
+      - run: ./plunk sounds step_wood slide_loop
       - if: always()
         uses: actions/upload-artifact@v7
         with:
