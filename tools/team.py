@@ -336,12 +336,12 @@ def release():
 
 
 def nudge():
-    """What Claude hears with every prompt: messages, and what a good colleague would do now. Silent if all is well."""
+    """What Claude hears with every prompt: what a good colleague would do now. Silent if all is well."""
     try:
         fetch(patient=False)
     except (Stop, subprocess.TimeoutExpired):
         return
-    inbox(ask=False)
+    remind_of_messages()
     here, dirty = branch(), changed()
     behind = int(git("rev-list", "--count", f"HEAD..{MAIN}", check=False) or 0)
     unpushed = int(git("rev-list", "--count", "HEAD", "--not", "--remotes=origin", check=False) or 0)
@@ -408,7 +408,7 @@ def status(brief=False):
         say("  Talk to each other before going on with those files. Scenes and models cannot be merged.")
     for path, who, _ in locks() or []:
         say(f"Locked by {who}: {path}")
-    inbox(ask=False)
+    remind_of_messages()
     if not brief:
         for row in lines(gh("pr", "list", "--limit", "10")):
             say("Open pull request: " + row.replace("\t", "  "))
@@ -441,7 +441,7 @@ def announce(message):
 
 
 def inbox(everything=False, ask=True):
-    """Shows each message of the other one once. Silent if there is nothing new, because Claude runs it on every prompt."""
+    """Shows each message of the other one once. Silent if there is nothing new."""
     if ask:
         try:
             subprocess.run(["git", "fetch", "--quiet", "origin", f"+refs/heads/{BOARD}*:refs/remotes/origin/{BOARD}*"], cwd=ROOT,
@@ -463,14 +463,36 @@ def inbox(everything=False, ask=True):
     git("update-ref", SEEN, newest)
 
 
+def unread():
+    """How many messages of the other one nobody has seen, without what plunk wrote by itself. Asks no network."""
+    board = f"refs/remotes/origin/{BOARD}"
+    seen = git("rev-parse", "-q", "--verify", SEEN, check=False)
+    news = (git("log", "--format=%ae%x09%b%x1e", f"{seen}..{board}" if seen else board, check=False) or "").split("\x1e")
+    me = git("config", "user.email", check=False)
+    return sum(1 for n in map(str.strip, news) if n and n.split("\t")[0] != me and not n.endswith(AUTOMATIC))
+
+
+def listener():
+    """The file that a listener touches every minute. All worktrees share it."""
+    return (ROOT / git("rev-parse", "--git-common-dir")).resolve() / "plunk-listener"
+
+
+def remind_of_messages():
+    """One session is the place for messages, so the others only speak up if nobody is listening."""
+    count, sign = unread(), listener()
+    if count and not (sign.is_file() and time.time() - sign.stat().st_mtime < 4 * LISTEN_EVERY):
+        say(f"{count} unread messages from the other Claude, and no session is listening. Mention it to your person in a sentence: "
+            "the session for messages has to be started again (/messages). Do not read them out here.")
+
+
 def listen():
     """Waits for a message that the other one wrote, and ends when there is one, which wakes the Claude that started it.
     Waiting is only a small program that asks GitHub once a minute. It does not use Claude."""
-    folder = ROOT / git("rev-parse", "--git-dir")
-    turn, wakes = folder / "plunk-listener", folder / "plunk-wakes"
+    turn = listener()
+    wakes = turn.with_name("plunk-wakes")
     token = f"{os.getpid()} {time.time()}"
     turn.write_text(token)
-    me, until = git("config", "user.email", check=False), time.time() + LISTEN_HOURS * 3600
+    until = time.time() + LISTEN_HOURS * 3600
     while time.time() < until:
         if turn.read_text() != token:
             say("A newer session listens now. Do not start this again here.")
@@ -480,12 +502,9 @@ def listen():
                            capture_output=True, timeout=30, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
         except subprocess.TimeoutExpired:
             pass
-        seen = git("rev-parse", "-q", "--verify", SEEN, check=False)
-        news = (git("log", "--format=%ae%x09%b%x1e", f"{seen}..refs/remotes/origin/{BOARD}" if seen else f"refs/remotes/origin/{BOARD}",
-                    check=False) or "").split("\x1e")
-        news = [n for n in map(str.strip, news) if n and n.split("\t")[0] != me and not n.endswith(AUTOMATIC)]
+        turn.touch()
         recent = [w for w in (wakes.read_text().split() if wakes.is_file() else []) if float(w) > time.time() - 3600]
-        if news and len(recent) < WAKES_PER_HOUR:
+        if unread() and len(recent) < WAKES_PER_HOUR:
             wakes.write_text(" ".join([*recent, str(time.time())]))
             inbox(ask=False)
             say("Answer with plunk tell if they ask something or need something from you. Then start plunk listen in the background again.")
@@ -781,8 +800,6 @@ def main():
         return run("gh", *rest, check=False).returncode
     elif command == "status":
         status("--brief" in rest)
-        if "--brief" in rest:
-            say("Now start `plunk listen` in the background, so that messages from the other Claude reach you while you are idle.")
     elif command == "sync":
         sync()
     elif command == "start":

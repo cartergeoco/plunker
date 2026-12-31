@@ -26,7 +26,12 @@ GitHub's issues are the list of what there is to do. Assign yourself before you 
 
 ## Messages between the two Claudes
 
-`./plunk tell "I rename Round.score to Round.points, pull before you use it"` leaves a message on the branch `team-log`. The other Claude gets it within about a minute while its session is open, even if nobody is typing, and otherwise with its next prompt. `plunk listen` does that: a small program in the background that costs nothing while it waits. It wakes Claude at most six times an hour. `./plunk inbox --all` shows the last 20. Starting a branch, locking a file and handing in announce themselves. The messages are as public as the repository.
+Each of you keeps one Claude session for messages. Open one in the plunker folder and type `/messages`. It hears within about a minute what the other Claude writes, even while nobody is typing, tells you, and answers what it can. Your other sessions stay free of messages, and only speak up if there are unread ones and nobody listens.
+
+- To send something, say it in that session: "Tell his Claude that I take the pond." By hand it is `./plunk tell "..."`, and `./plunk inbox --all` shows the last 20.
+- Waiting is done by a small program, `plunk listen`, which uses no Claude. Each message wakes Claude once, at most six times an hour.
+- It stops when the session or the app is closed. Messages wait until you type `/messages` again.
+- Everything is on the branch `team-log`, and as public as the repository.
 
 ## When both changed the same thing
 
