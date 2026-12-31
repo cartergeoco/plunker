@@ -3,12 +3,12 @@
 Run: plunk sounds             all of them
      plunk sounds splash quack  only these
 """
-import subprocess
 import sys
 import wave
 from pathlib import Path
 
 import numpy as np
+import soundfile
 
 RATE = 44100
 OUT = Path(__file__).resolve().parent.parent / "assets" / "audio"
@@ -75,17 +75,18 @@ def save(name, sound, ogg=False):
         return
     made.add(name)
     OUT.mkdir(parents=True, exist_ok=True)
+    if ogg:
+        with soundfile.SoundFile(OUT / f"{name}.ogg", "w", RATE, 1 if sound.ndim == 1 else sound.shape[1], "VORBIS", format="OGG") as file:
+            # In pieces, because the encoder overflows its stack if it gets a long sound at once.
+            for at in range(0, len(sound), RATE):
+                file.write(np.clip(sound[at:at + RATE], -1, 1))
+        return
     data = (np.clip(sound, -1, 1) * 32767).astype("<i2")
-    path = OUT / f"{name}.wav"
-    with wave.open(str(path), "wb") as file:
+    with wave.open(str(OUT / f"{name}.wav"), "wb") as file:
         file.setnchannels(1 if data.ndim == 1 else data.shape[1])
         file.setsampwidth(2)
         file.setframerate(RATE)
         file.writeframes(data.tobytes())
-    if ogg:
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-c:a", "libvorbis", "-q:a", "4", "-map_metadata", "-1",
-                        "-fflags", "+bitexact", "-flags:a", "+bitexact", str(path.with_suffix(".ogg"))], check=True)
-        path.unlink()
 
 
 def note(step):
