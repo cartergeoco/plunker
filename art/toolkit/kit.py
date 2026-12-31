@@ -839,6 +839,39 @@ def _shift_points(ob, by):
     ob.data.update()
 
 
+LEAST_LIGHT = 0.4
+
+
+def _fill_misses(images, steps=32):
+    """Where the light mesh found nothing of the detailed one, the pictures stay black. Such spots take the colours
+    around them. Nothing real has no roughness at all, which is how they are found."""
+    width, height = images["orm"].size
+    pictures = {}
+    for key, img in images.items():
+        pictures[key] = np.empty(width * height * 4, "f4")
+        img.pixels.foreach_get(pictures[key])
+        pictures[key] = pictures[key].reshape(height, width, 4)
+    known = pictures["orm"][..., 1] > 0.004
+    around = [(0, 1), (0, -1), (1, 0), (-1, 0)]
+    for _ in range(steps):
+        near = np.zeros_like(known)
+        near[1:] |= known[:-1]
+        near[:-1] |= known[1:]
+        near[:, 1:] |= known[:, :-1]
+        near[:, :-1] |= known[:, 1:]
+        y, x = np.nonzero(near & ~known)
+        if not len(y):
+            break
+        spots = [((y + dy).clip(0, height - 1), (x + dx).clip(0, width - 1)) for dy, dx in around]
+        weights = [known[spot][:, None] for spot in spots]
+        for picture in pictures.values():
+            picture[y, x] = sum(picture[spot] * weight for spot, weight in zip(spots, weights)) / sum(weights)
+        known[y, x] = True
+    for key, img in images.items():
+        img.pixels.foreach_set(pictures[key].ravel())
+        img.update()
+
+
 def _bake(ob, folder, size, bleed=None, high=None, reach=0.004, shade=None, apart=None):
     """Bake base colour, packed AO/roughness/metal, normals and optional emission.
     bleed: how many pixels the colours run on past the UV islands.
@@ -910,8 +943,11 @@ def _bake(ob, folder, size, bleed=None, high=None, reach=0.004, shade=None, apar
         for nt, _, _, _, _, temp in rigs:
             stored = nt.nodes.new("ShaderNodeAttribute")
             stored.attribute_name = "kit_shade"
-            nt.links.new(stored.outputs["Fac"], next(n for n in temp if n.type == "COMBINE_COLOR").inputs[0])
-            temp.append(stored)
+            soft = nt.nodes.new("ShaderNodeMapRange")  # what is covered now shows as soon as a limb moves, so never black
+            soft.inputs["To Min"].default_value = LEAST_LIGHT
+            nt.links.new(stored.outputs["Fac"], soft.inputs["Value"])
+            nt.links.new(soft.outputs["Result"], next(n for n in temp if n.type == "COMBINE_COLOR").inputs[0])
+            temp += [stored, soft]
         _shift_points(ob, apart[0])
         _shift_points(high, apart[1])
         for o in (ob, high):
@@ -933,12 +969,16 @@ def _bake(ob, folder, size, bleed=None, high=None, reach=0.004, shade=None, apar
             bpy.ops.object.bake(type=kind, margin=bleed, margin_type="EXTEND", use_clear=True, **options)
         else:
             bpy.ops.object.bake(type=kind, margin=max(4, size // 128), use_clear=True, **options)
-        if high and key in ("orm", "emission"):  # soft pictures that nobody can tell from big ones
-            img.scale(size // (2 if key == "orm" else 4), size // (2 if key == "orm" else 4))
+        images[key] = img
+    if high:
+        _fill_misses(images)
+        for key, share in (("orm", 2), ("emission", 4)):  # soft pictures that nobody can tell from big ones
+            if key in images:
+                images[key].scale(size // share, size // share)
+    for key, img in images.items():
         img.filepath_raw = str(folder / f"{key}.png")
         img.file_format = "PNG"
         img.save()
-        images[key] = img
     for nt, bsdf, out, _, _, temp in rigs:
         nt.links.new(bsdf.outputs[0], out.inputs["Surface"])
         for n in temp:

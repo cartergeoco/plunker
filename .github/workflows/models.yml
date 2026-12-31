@@ -25,12 +25,14 @@ jobs:
       - uses: actions/checkout@v7
       - run: brew install --cask blender
       - run: ./plunk sounds click pond
+      - run: ./plunk model player_arms --draft
       - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: models
           path: |
             art/source/*/preview.png
+            art/source/*/poses.png
             art/source/*/report.md
             art/source/*/build.log
           if-no-files-found: ignore

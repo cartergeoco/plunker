@@ -15,6 +15,18 @@ Read `docs/STYLE.md` first. Build start to finish: a script that ran is not proo
 6. `./plunk import`, use it in the game, and look at it there from the player's camera: `./plunk build --smoke --shots=screenshots`.
 7. Commit `build.py`, the `.glb`, the pictures Godot took out of it and all `.import` files together.
 
+## A character
+
+Copy the structure of `art/source/gubb/build.py`. `art/toolkit/sculpt.py` is the clay and `art/toolkit/character.py` does everything after it. `worker.py` holds the hand, glove and sleeve that the player's arms and body share.
+
+- Each thing with its own material is a `Piece` made from a `Clay`: add and cut `ball`, `limb`, `rope`, `block`, `disc` with a soft `melt`. Its masks are functions of the place and tell the material where to redden, spot or darken.
+- `thin=True` for lips, lids and rims, which the even mesh would tear.
+- Bones come as `Bone(...)`, `mirror_bones` makes the other side. A `Clip` is a function of time that moves a `Pose`.
+- `python art/toolkit/make.py <name> --look` shows the clay alone and takes seconds. Get shape and face right there. Then `--draft` for textures and poses, then the full build, about three minutes.
+- Look at `poses.png` too: elbows and knees bend the right way, nothing cuts through, feet touch the ground.
+- Names of clips and bones are used by `src/characters`. `tests/unit/test_characters.gd` checks them.
+- Feet: `src/characters/gait.gd` knows how many metres each clip covers. Change both together.
+
 ## A sound
 
 1. Add it to `art/make_sounds.py`, built from the helpers at its top (`time`, `noise`, `sweep`, `fade`, `pluck`, `lay`, `close`).

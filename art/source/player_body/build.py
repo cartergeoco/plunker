@@ -161,7 +161,7 @@ for s in (-1, 1):
             line.append(outermost([trousers], middle, middle + V((s, 0, 0)) if y0 > 0 else middle - V((s, 0, 0)), 0.088))
         sewn(line, trouser_fine)
 sewn([outermost([trousers], b(0, 0, z), b(0, -1, z), 0.3) for z in np.linspace(0.80, 0.875, 8)], trouser_fine)
-pieces.append(Piece("Trousers", trousers, olive, 3600, "Cloth", {"thread": along(leg_threads, 0.0016)}, under=[(jacket, 0.012)], fine=trouser_fine, grain=2,
+pieces.append(Piece("Trousers", trousers, olive, 3600, "Cloth", {"thread": along(leg_threads, 0.0016)}, fine=trouser_fine, grain=2,
                     only=["hips", "thigh.R", "thigh.L", "shin.R", "shin.L"], node="Body"))
 
 belt_line = round_the_waist([trousers, jacket], 0.898, lift=0.003, dip=0.006)
