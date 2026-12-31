@@ -18,8 +18,20 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$CLAUDE_PROJECT_DIR/plunk\" inbox",
-            "timeout": 20
+            "command": "sh \"$CLAUDE_PROJECT_DIR/plunk\" nudge",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/plunk\" guard",
+            "timeout": 30
           }
         ]
       }

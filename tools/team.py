@@ -293,6 +293,86 @@ def locks():
         return None
 
 
+def my_locks():
+    """Paths that are locked: mine with the time, and theirs with the name. None if GitHub does not answer."""
+    text = git("lfs", "locks", "--verify", "--json", check=False)
+    try:
+        found = json.loads(text or "null")
+        return ({e["path"]: e["locked_at"] for e in found.get("ours") or []},
+                {e["path"]: e["owner"]["name"] for e in found.get("theirs") or []})
+    except (ValueError, KeyError, AttributeError):
+        return None
+
+
+def take(path):
+    """Locks a file that cannot be merged, unless it is mine already. Stops if the other one has it."""
+    found = my_locks()
+    if found is None:
+        return "GitHub does not answer, so nobody knows whether this file is locked."
+    mine_now, theirs = found
+    if path in theirs:
+        raise Stop(f"{theirs[path]} has locked {path}, and it cannot be merged. Work on something else, or ask them: plunk tell \"...\"")
+    if path not in mine_now and git("lfs", "lock", path, check=False) is not None:
+        return f"Locked {path} for you. plunk sync unlocks it once your change is on main."
+    return ""
+
+
+def release():
+    """Unlocks what I had locked and what has reached main since."""
+    found = my_locks()
+    for path, since in (found[0] if found else {}).items():
+        if path in changed() or not git("log", "-1", "--format=%h", f"--since={since}", MAIN, "--", path, check=False):
+            continue
+        if git("lfs", "unlock", path, check=False) is not None:
+            say(f"Unlocked {path}, it is on main now.")
+
+
+def nudge():
+    """What Claude hears with every prompt: messages, and what a good colleague would do now. Silent if all is well."""
+    try:
+        fetch(patient=False)
+    except (Stop, subprocess.TimeoutExpired):
+        return
+    inbox(ask=False)
+    here, dirty = branch(), changed()
+    behind = int(git("rev-list", "--count", f"HEAD..{MAIN}", check=False) or 0)
+    unpushed = int(git("rev-list", "--count", "HEAD", "--not", "--remotes=origin", check=False) or 0)
+    if behind:
+        say(f"main has {behind} new commits. Run plunk sync before you change anything.")
+    if unpushed:
+        say(f"{unpushed} commits are only on this computer. Push them, so that the other one sees what you are changing.")
+    if dirty and here == "main":
+        say(f"{len(dirty)} changed files are on main. Take them to a branch: plunk start <topic>")
+    own = set(mine()) if here != "main" or dirty else set()
+    for name, who, _, files in others():
+        both = sorted(own & set(files))
+        if both:
+            say(f"{who} changes the same files on {name}: {', '.join(both[:6])}. Settle it with plunk tell before you go on.")
+
+
+def guard():
+    """Runs before Claude changes a file. Exit code 2 stops the change, and Claude reads why."""
+    path = Path(json.load(sys.stdin)["tool_input"].get("file_path") or "")
+    try:
+        name = path.resolve().relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        return 0
+    if not path.name or name.startswith(".git/") or git("check-ignore", "-q", name, check=False) is not None:
+        return 0
+    if branch() == "main":
+        print("This is main. Run plunk sync and plunk start <topic> first, then make the change again.", file=sys.stderr)
+        return 2
+    if name.endswith(WHOLE) and git("ls-files", name):
+        try:
+            note = take(name)
+        except Stop as stop:
+            print(stop, file=sys.stderr)
+            return 2
+        if note:
+            say(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": note}}))
+    return 0
+
+
 def status(brief=False):
     try:
         fetch(patient=False)
@@ -402,6 +482,7 @@ def sync():
         if done.returncode:
             raise Stop(f"{source} could not be merged:\n{done.stdout.strip()}")
     run("git", "lfs", "pull", quiet=True)
+    release()
     news = lines(git("diff", "--name-only", before, "HEAD"))
     say(f"Up to date: {len(news)} files are new or changed." if news else "Up to date. Nothing new.")
     if any(f.endswith((".glb", ".png", ".wav", ".ogg", ".ttf", ".import", ".gd", ".tscn", ".gdshader")) for f in news) and find_godot():
@@ -696,7 +777,14 @@ def main():
         say("\n".join(bad) or "ok  import")
         if bad:
             return 1
+    elif command == "nudge":
+        nudge()
+    elif command == "guard":
+        return guard()
     elif command == "model":
+        name = next((r for r in rest if not r.startswith("--")), "")
+        if "--draft" not in rest and git("ls-files", f"assets/models/{name}.glb"):
+            say(take(f"assets/models/{name}.glb") or f"assets/models/{name}.glb is locked for you.")
         return run(sys.executable, ROOT / "art" / "toolkit" / "make.py", *rest, check=False).returncode
     elif command == "sounds":
         return run(sound_python(), ROOT / "art" / "make_sounds.py", *rest, check=False).returncode
