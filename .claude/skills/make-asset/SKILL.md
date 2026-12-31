@@ -8,7 +8,7 @@ Read `docs/STYLE.md` first. Build start to finish: a script that ran is not proo
 ## A model
 
 1. `./plunk lock assets/models/<name>.glb` if it exists already. `./plunk status` shows whether the other one works on it.
-2. Write `art/source/<name>/build.py`. Copy the structure of the closest one: `bucket` for coopered wood and iron, `crate` for boards, `duck` for soft bodies, `pine` and `reeds` for plants, `rocks` for stone, `gold_pail` for metal. Order: sizes, materials, large forms, small forms, details, `deform` or `jitter`, `finish("<name>", texture_size=..., max_tris=...)`.
+2. Write `art/source/<name>/build.py`. Copy the structure of the closest one that is there. Order: sizes, materials, large forms, small forms, details, `deform` or `jitter`, `finish("<name>", texture_size=..., max_tris=...)`.
 3. `./plunk model <name> --draft` (seconds, does not touch the game).
 4. Open `art/source/<name>/preview.png` and really look: front, side, back, wireframe. Silhouette, proportions, parts that float or cut through each other, shading, textures. `--large` shows details. Fix and repeat.
 5. `./plunk model <name>` publishes to `assets/models/<name>.glb`. Look at the preview again and read `report.md`: Issues, loose, holes, flicker and pokes should all say none, or have a harmless reason that you can name.
@@ -27,9 +27,8 @@ Metres, Z is up, the front faces -Y, the origin is on the ground in the middle, 
 
 - Shapes: `box`, `prism` (outline in X/Z, pulled along Y), `lathe` (spun profile, `sides=6` is a hexagon), `tube` (path, `closed=True` for rings), `rivet`, `copy`, `arc` (points), `add` (any bmesh).
 - Soft and thin things: `blob` (balls and capsules melted together), `sheet` (cloth and curved plates from a function), `shingles` (rows of feathers, straw, rags), `leaves`, `polygon_cells`.
-- Shared by this game, in `art/toolkit/plunker.py`: the palette, `staved` (walls of staves) and `hoop` (iron bands).
 - All of it at once: `deform(parts(), fn)`, `jitter(parts(), amount)`. Long boxes need `cuts=` to bend.
 - Materials: `wood`, `metal`, `stone`, `leather`, `plain`, `paint`, `glow`, `glass`. For others, `Shader`. The grain runs along the longest side, `grain=0/1/2` changes it.
 - `finish` joins, removes hidden faces, unwraps, bakes, exports, imports again, checks and takes the pictures. `cull=False` keeps an inside that will be seen. `below=` for parts that reach under the ground on purpose. `bleed=8` for plants that are seen from far away.
 
-Helpers that a second model could use belong into `kit.py` or `plunker.py`, and an existing model has to be rebuilt to see that nothing broke. If a build fails, the whole log is in `art/source/<name>/build.log`. The first build takes a few minutes longer, while Blender prepares the graphics card. If it hangs for more than ten, put `KIT_CPU=1` in front of the command to build without the card.
+Helpers that a second model could use belong into `kit.py`, and an existing model has to be rebuilt to see that nothing broke. If a build fails, the whole log is in `art/source/<name>/build.log`. The first build takes a few minutes longer, while Blender prepares the graphics card. If it hangs for more than ten, put `KIT_CPU=1` in front of the command to build without the card.

@@ -18,8 +18,8 @@ In PowerShell it is `.\plunk`, everywhere else `./plunk`.
 
 Two changes in the same script usually merge by themselves. Scenes, models, pictures and sounds do not. For those:
 
-- `./plunk lock scenes/world.tscn` tells GitHub that the file is yours for now. The other one sees it in `plunk status`, and Git refuses their push of a changed copy.
-- `./plunk unlock scenes/world.tscn` after the merge, or `./plunk sync`, which does it by itself. `./plunk locks` lists them all.
+- `./plunk lock scenes/player.tscn` tells GitHub that the file is yours for now. The other one sees it in `plunk status`, and Git refuses their push of a changed copy.
+- `./plunk unlock scenes/player.tscn` after the merge, or `./plunk sync`, which does it by itself. `./plunk locks` lists them all.
 - Keep scenes small. Two people can work on two scenes at the same time.
 
 GitHub's issues are the list of what there is to do. Assign yourself before you start, and write "Closes #12" into the pull request.
@@ -28,7 +28,7 @@ GitHub's issues are the list of what there is to do. Assign yourself before you 
 
 Each of you keeps one Claude session for messages. Open one in the plunker folder and type `/messages`. It hears within about a minute what the other Claude writes, even while nobody is typing, tells you, and answers what it can. Your other sessions stay free of messages, and only speak up if there are unread ones and nobody listens.
 
-- To send something, say it in that session: "Tell his Claude that I take the pond." By hand it is `./plunk tell "..."`, and `./plunk inbox --all` shows the last 20.
+- To send something, say it in that session: "Tell their Claude that I take the jump." By hand it is `./plunk tell "..."`, and `./plunk inbox --all` shows the last 20.
 - Waiting is done by a small program, `plunk listen`, which uses no Claude. Each message wakes Claude once, at most six times an hour.
 - It stops when the session or the app is closed. Messages wait until you type `/messages` again.
 - Everything is on the branch `team-log`, and as public as the repository.
@@ -45,7 +45,7 @@ Each of you keeps one Claude session for messages. Open one in the plunker folde
 | Line ends | `.gitattributes` decides, not the computer |
 | Models, pictures, sounds | Git LFS, so that a clone stays quick |
 | Names | `plunk lint` finds upper and lower case mix-ups, names that Windows does not allow, forgotten `.uid` and `.import` files, and scripts a Mac could not run. It runs before each commit |
-| The game | GitHub exports it on real Windows and Mac machines and plays a short round on both |
+| The game | GitHub exports it on real Windows and Mac machines and goes through every move of the player on both |
 
 ## Opening the Mac game
 

@@ -2,21 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://duk48phlljs87"
-path.s3tc="res://.godot/imported/dock_normal.png-c2a4f673fdbdd5a41be5bcef1ba80341.s3tc.ctex"
-path.etc2="res://.godot/imported/dock_normal.png-c2a4f673fdbdd5a41be5bcef1ba80341.etc2.ctex"
+uid="uid://b5si0533xvn8l"
+path.s3tc="res://.godot/imported/icon.svg-56083ea2a1f1a4f1e49773bdc6d7826c.s3tc.ctex"
+path.etc2="res://.godot/imported/icon.svg-56083ea2a1f1a4f1e49773bdc6d7826c.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
-generator_parameters={
-"md5": "30b2206b1e277ebfc04e4882bcc1931b"
-}
 
 [deps]
 
-source_file="res://assets/models/dock_normal.png"
-dest_files=["res://.godot/imported/dock_normal.png-c2a4f673fdbdd5a41be5bcef1ba80341.s3tc.ctex", "res://.godot/imported/dock_normal.png-c2a4f673fdbdd5a41be5bcef1ba80341.etc2.ctex"]
+source_file="res://assets/icon.svg"
+dest_files=["res://.godot/imported/icon.svg-56083ea2a1f1a4f1e49773bdc6d7826c.s3tc.ctex", "res://.godot/imported/icon.svg-56083ea2a1f1a4f1e49773bdc6d7826c.etc2.ctex"]
 
 [params]
 
@@ -46,3 +43,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=0
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

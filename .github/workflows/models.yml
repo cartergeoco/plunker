@@ -24,9 +24,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: brew install --cask blender
-      # A hard surface and a soft body use most of the toolkit between them.
-      - run: ./plunk model apple --draft
-      - run: ./plunk model duck --draft
       - run: ./plunk sounds click pond
       - if: always()
         uses: actions/upload-artifact@v7

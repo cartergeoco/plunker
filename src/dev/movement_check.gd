@@ -1,8 +1,11 @@
 class_name MovementCheck
 extends Node
 ## Goes through every move on the test course by itself, measures it and quits: with 0 if all is as PlayerTuning says.
-## `plunk check` runs it without a window. With --shots=<folder> and a window it also takes pictures.
+## `plunk check` runs it without a window, GitHub also with the exported game on Windows and on a Mac. With
+## --shots=<folder> and a window it takes pictures instead of wandering about at random.
 
+## Its own settings, so that the player's stay as they are.
+const SAVE: String = "user://check.json"
 const TICK: float = 1.0 / 60.0
 const WANDER_SEEDS: Array[int] = [1, 2, 3, 4, 5, 6]
 const WANDER_SECONDS: float = 40.0
@@ -13,7 +16,7 @@ var _want: MoveIntent
 var _tuning: PlayerTuning
 var _problems: PackedStringArray = []
 var _shots: String = ""
-var _errors: SmokeRun.Errors = SmokeRun.Errors.new()
+var _errors: ErrorLog = ErrorLog.new()
 
 
 func _init(course: MovementTest) -> void:
@@ -34,6 +37,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	OS.remove_logger(_errors)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
 
 func _run() -> void:
@@ -51,12 +55,13 @@ func _run() -> void:
 	await _riding()
 	await _loose_things()
 	await _walls()
+	await _pausing()
 	# The pictures are of the moves above.
 	if _shots.is_empty():
 		await _wandering()
 	_problems.append_array(_errors.found())
 	if _problems.is_empty():
-		print("MOVEMENT OK")
+		print("MOVEMENT OK  %s, %s" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()])
 	else:
 		printerr("MOVEMENT FAILED:\n  ", "\n  ".join(_problems))
 	get_tree().quit(0 if _problems.is_empty() else 1)
@@ -373,6 +378,27 @@ func _walls() -> void:
 	_want.clear()
 
 
+## Everything stands still in the pause and goes on after it, and starting again starts afresh.
+func _pausing() -> void:
+	await _place(Vector3(0.0, 0.0, 25.0))
+	_want.move = Vector2(0.0, 1.0)
+	await _ticks(20)
+	_course.pause()
+	var ferry: TestMover = _course.get_node("Movers/Ferry")
+	var before: Array[Vector3] = [_player.global_position, ferry.global_position]
+	await _ticks(20)
+	_is(before == [_player.global_position, ferry.global_position], "nothing moves in the pause")
+	await _shot("pause")
+	_course.resume()
+	_want.move = Vector2(0.0, 1.0)
+	await _ticks(20)
+	_is(_player.global_position.distance_to(before[0]) > 1.0, "the player goes on after the pause")
+	_course.restart()
+	await _ticks(2)
+	_is(_player.global_position.distance_to(_course.start.global_position) < 0.1 and _player.speed() < 0.1, "starting again starts at the start")
+	_want.clear()
+
+
 ## Random presses for a few minutes. Whatever happens, the player stays in the world and out of the walls.
 func _wandering() -> void:
 	var space: PhysicsDirectSpaceState3D = _player.get_world_3d().direct_space_state
@@ -444,4 +470,6 @@ func _shot(title: String) -> void:
 	if _shots.is_empty() or DisplayServer.get_name() == "headless":
 		return
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(_shots.path_join("move_%s.png" % title))
+	var picture: Image = get_viewport().get_texture().get_image()
+	_is(picture.save_png(_shots.path_join(title + ".png")) == OK, "the picture '%s' can be written" % title)
+	_is(picture.get_pixel(0, 0).get_luminance() > 0.01, "the picture '%s' is not black" % title)

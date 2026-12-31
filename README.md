@@ -1,29 +1,19 @@
 # Plunker
 
-![Plunker](assets/icon.png)
+![Plunker](assets/icon.svg)
 
-Lob apples from a wooden mortar into buckets that drift on a pond. A round takes 75 seconds. Fill a bucket, keep the streak going, catch the golden pail when it comes by, and leave the duck alone.
-
-| | Mouse and keyboard | Controller |
-| --- | --- | --- |
-| Aim | Mouse, A and D, or the arrows | Left stick |
-| Shoot | Hold and release the left button or Space | Hold and release A or the right trigger |
-| Pause | Esc or P | Start |
-| Fullscreen | F11 | |
-
-### First-person prototype
-
-`./plunk play movement_test` opens a test course for the new first-person player.
+The first prototype of a first-person game. So far it is the player and a test course: run, slide, dodge and climb over ramps, stairs, ledges, gaps, moving platforms and loose crates.
 
 | | Mouse and keyboard | Controller |
 | --- | --- | --- |
-| Move and look | WASD, mouse | Left and right stick |
+| Move and look | WASD or the arrows, mouse | Left and right stick |
 | Sprint | Shift | Click the left stick |
 | Jump, climb a ledge | Space, keep running at the ledge | A |
 | Crouch | C | Click the right stick |
 | Dodge | Ctrl | B |
 | Slide | Ctrl or C in a sprint | B in a sprint |
 | Start again, pause | R, Esc | Back, Start |
+| Full screen | F11 | |
 
 Made with Godot 4.8 and Blender. Runs on Windows 10 and newer (64-bit) and on macOS 13 and newer.
 
@@ -69,14 +59,14 @@ In PowerShell it is `.\plunk` instead of `./plunk`.
 
 ```sh
 ./plunk status            # what is new, and what the other one is changing right now
-./plunk start wind        # a branch of its own for one piece of work
+./plunk start jump        # a branch of its own for one piece of work
 ./plunk edit              # the Godot editor
-./plunk lock scenes/world.tscn
+./plunk lock scenes/player.tscn
 ./plunk check             # the same checks as on GitHub
 ./plunk hand-in           # sync, check, push, pull request
 ```
 
-GitHub then tests the pull request on Windows and on a Mac, exports both games, plays them and keeps pictures and builds for two weeks. [docs/WORKING_TOGETHER.md](docs/WORKING_TOGETHER.md) explains the rest, [docs/DESIGN.md](docs/DESIGN.md) the game.
+GitHub then tests the pull request on Windows and on a Mac, exports both games, goes through every move and keeps pictures and builds for two weeks. [docs/WORKING_TOGETHER.md](docs/WORKING_TOGETHER.md) explains the rest, [docs/DESIGN.md](docs/DESIGN.md) the game.
 
 The two Claudes leave each other messages with `./plunk tell "..."`. Keep one session open for them and type `/messages` in it.
 

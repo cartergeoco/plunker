@@ -18,17 +18,16 @@ func _put(path: String, text: String) -> void:
 func test_it_comes_back() -> void:
 	_clean()
 	var save: SaveFile = SaveFile.new(PATH)
-	save.best = 420
 	save.volume = 0.25
 	save.fullscreen = true
 	save.fov = 75.0
 	save.view_motion = 0.5
 	assert_eq(save.write(), OK)
-	save.best = 430
+	save.sensitivity = 1.5
 	assert_eq(save.write(), OK, "over an old one")
 	var other: SaveFile = SaveFile.new(PATH)
 	other.read()
-	assert_eq(other.best, 430)
+	assert_eq(other.sensitivity, 1.5)
 	assert_eq(other.volume, 0.25)
 	assert_eq(other.fullscreen, true)
 	assert_eq(other.fov, 75.0)
@@ -37,31 +36,30 @@ func test_it_comes_back() -> void:
 
 
 func test_broken_files_keep_the_defaults() -> void:
-	for text: String in ["", "{", "[]", "{\"best\": \"many\", \"volume\": null}", "{\"version\": 99, \"best\": 5}"]:
+	for text: String in ["", "{", "[]", "{\"fov\": \"wide\", \"volume\": null}", "{\"version\": 99, \"fov\": 80}"]:
 		_clean()
 		_put(PATH, text)
 		var save: SaveFile = SaveFile.new(PATH)
 		save.read()
-		assert_eq(save.best, 0, text)
+		assert_eq(save.fov, 68.0, text)
 		assert_eq(save.volume, 0.8, text)
 	_clean()
 
 
 func test_an_interrupted_write_is_found() -> void:
 	_clean()
-	_put(PATH + ".new", "{\"version\": 1, \"best\": 77}")
+	_put(PATH + ".new", "{\"version\": 1, \"fov\": 77}")
 	var save: SaveFile = SaveFile.new(PATH)
 	save.read()
-	assert_eq(save.best, 77)
+	assert_eq(save.fov, 77.0)
 	_clean()
 
 
 func test_values_out_of_range_are_brought_back() -> void:
 	_clean()
-	_put(PATH, "{\"version\": 1, \"best\": -4, \"volume\": 9, \"sensitivity\": 0, \"fov\": 500, \"view_motion\": -1}")
+	_put(PATH, "{\"version\": 1, \"volume\": 9, \"sensitivity\": 0, \"fov\": 500, \"view_motion\": -1}")
 	var save: SaveFile = SaveFile.new(PATH)
 	save.read()
-	assert_eq(save.best, 0)
 	assert_eq(save.volume, 1.0)
 	assert_eq(save.sensitivity, 0.25)
 	assert_eq(save.fov, 85.0)
