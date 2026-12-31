@@ -75,16 +75,15 @@ def save(name, sound, ogg=False):
         return
     made.add(name)
     OUT.mkdir(parents=True, exist_ok=True)
-    data = (np.clip(sound, -1, 1) * 32767).astype("<i2")
-    channels = 1 if data.ndim == 1 else data.shape[1]
     if ogg:
-        # soundfile brings its own encoder. The ffmpeg of Homebrew has none for Vorbis, the only Ogg that Godot plays.
-        with soundfile.SoundFile(OUT / f"{name}.ogg", "w", RATE, channels, "VORBIS", format="OGG", compression_level=0.6) as file:
-            for start in range(0, len(data), RATE):  # in pieces, because the encoder crashes on long sounds in one go
-                file.write(data[start:start + RATE])
+        with soundfile.SoundFile(OUT / f"{name}.ogg", "w", RATE, 1 if sound.ndim == 1 else sound.shape[1], "VORBIS", format="OGG") as file:
+            # In pieces, because the encoder overflows its stack if it gets a long sound at once.
+            for at in range(0, len(sound), RATE):
+                file.write(np.clip(sound[at:at + RATE], -1, 1))
         return
+    data = (np.clip(sound, -1, 1) * 32767).astype("<i2")
     with wave.open(str(OUT / f"{name}.wav"), "wb") as file:
-        file.setnchannels(channels)
+        file.setnchannels(1 if data.ndim == 1 else data.shape[1])
         file.setsampwidth(2)
         file.setframerate(RATE)
         file.writeframes(data.tobytes())

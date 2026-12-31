@@ -202,7 +202,7 @@ def get_templates():
                     shutil.copyfileobj(source, target)
 
 
-def python_for_sounds():
+def sound_python():
     """A Python of our own in tools/python, because a Mac does not let anyone add packages to its own."""
     home = ROOT / "tools" / "python"
     python = home / ("Scripts/python.exe" if WINDOWS else "bin/python")
@@ -699,7 +699,7 @@ def main():
     elif command == "model":
         return run(sys.executable, ROOT / "art" / "toolkit" / "make.py", *rest, check=False).returncode
     elif command == "sounds":
-        return run(python_for_sounds(), ROOT / "art" / "make_sounds.py", *rest, check=False).returncode
+        return run(sound_python(), ROOT / "art" / "make_sounds.py", *rest, check=False).returncode
     elif command == "build":
         shots = next((r.partition("=")[2] for r in rest if r.startswith("--shots=")), None)
         build("--smoke" in rest, shots, "--software" in rest)
