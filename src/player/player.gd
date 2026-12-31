@@ -49,6 +49,8 @@ var _floor_normal: Vector3 = Vector3.UP
 func _ready() -> void:
 	# Each player changes the height of its own shape.
 	_cylinder = CylinderShape3D.new()
+	# A margin rounds the rim off, and the first centimetres on a step would count as a steep slope.
+	_cylinder.margin = 0.0
 	_cylinder.radius = tuning.radius
 	shape.shape = _cylinder
 	_set_crouched(false)
@@ -375,22 +377,25 @@ func _climb_step(delta: float) -> void:
 	test.motion = Vector3.DOWN * lift
 	if not PhysicsServer3D.body_test_motion(get_rid(), test, hit):
 		return
-	if not _flat_at(hit.get_collision_point(), across.normalized()):
+	# With only the rim over the edge the test sinks in a little, so the height comes from the surface itself.
+	var surface: float = _floor_height(hit.get_collision_point(), across.normalized())
+	if is_nan(surface):
 		return
-	var rise: float = lift + hit.get_travel().y
+	var rise: float = minf(surface + safe_margin - global_position.y, lift)
 	if rise > 0.01:
 		global_position.y += rise
 
 
-## The edge that was touched has no clear normal, so the surface just behind it is asked.
-func _flat_at(point: Vector3, direction: Vector3) -> bool:
+## The edge that was touched has no clear normal, so the surface just behind it is asked. NAN if nobody can stand there.
+func _floor_height(point: Vector3, direction: Vector3) -> float:
 	var above: Vector3 = point + direction * 0.02 + Vector3.UP * 0.1
 	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(above, above + Vector3.DOWN * 0.2, collision_mask, [get_rid()])
 	var found: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
 	if found.is_empty():
-		return false
+		return NAN
 	var normal: Vector3 = found["normal"]
-	return normal.angle_to(Vector3.UP) <= floor_max_angle
+	var at: Vector3 = found["position"]
+	return at.y if normal.angle_to(Vector3.UP) <= floor_max_angle else NAN
 
 
 ## Loose things are shoved aside with limited strength, and carry the weight of whoever stands on them.

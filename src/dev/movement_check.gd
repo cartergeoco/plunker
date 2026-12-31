@@ -47,6 +47,7 @@ func _run() -> void:
 	await _jumping()
 	await _late_and_early_jumps()
 	await _stairs()
+	await _stairs_at_every_pace()
 	await _ramps()
 	await _ledges()
 	await _low_passages()
@@ -169,6 +170,27 @@ func _stairs() -> void:
 		_near(_player.global_position.y, 0.0, 0.05, "foot of the stairs at %s" % x)
 		_is(flew == 0, "walking down stays on the steps, but %d ticks in the air at %s" % [flew, x])
 	_want.clear()
+
+
+## Where on a tread the feet land decides whether an edge holds them, so the stairs are climbed from many starts.
+func _stairs_at_every_pace() -> void:
+	for x: float in [-12.0, -17.0]:
+		for pace: String in ["walking", "sprinting", "crouching", "half"]:
+			var failed: int = 0
+			for start: int in 8:
+				await _place(Vector3(x, 0.0, 2.0 + start * 0.037), 0.0 if start % 2 == 0 else 0.2)
+				_want.move = Vector2(0.0, 0.5 if pace == "half" else 1.0)
+				_want.sprint = pace == "sprinting"
+				_want.crouch = pace == "crouching"
+				var flew: bool = false
+				for _i: int in 260:
+					await _ticks(1)
+					flew = flew or not _player.on_ground()
+					if flew or _player.global_position.z < -4.0:
+						break
+				failed += 1 if flew or absf(_player.global_position.y - 2.0) > 0.05 else 0
+				_want.clear()
+			_is(failed == 0, "%s up the stairs at %s fails from %d of 8 starts" % [pace, x, failed])
 
 
 func _ramps() -> void:
