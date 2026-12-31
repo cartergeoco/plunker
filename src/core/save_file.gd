@@ -9,6 +9,9 @@ var best: int = 0
 var volume: float = 0.8
 var sensitivity: float = 1.0
 var fullscreen: bool = false
+## Of the first-person view: degrees from top to bottom, and how much the picture may move by itself.
+var fov: float = 68.0
+var view_motion: float = 1.0
 var _path: String
 
 
@@ -29,6 +32,7 @@ func write() -> Error:
 		return FileAccess.get_open_error()
 	var whole: bool = file.store_string(JSON.stringify({
 		"version": VERSION, "best": best, "volume": volume, "sensitivity": sensitivity, "fullscreen": fullscreen,
+		"fov": fov, "view_motion": view_motion,
 	}, "\t"))
 	file.close()
 	if not whole:
@@ -47,6 +51,8 @@ func _take(text: String) -> bool:
 	best = maxi(0, int(_number(data, "best", best)))
 	volume = clampf(_number(data, "volume", volume), 0.0, 1.0)
 	sensitivity = clampf(_number(data, "sensitivity", sensitivity), 0.25, 3.0)
+	fov = clampf(_number(data, "fov", fov), 55.0, 85.0)
+	view_motion = clampf(_number(data, "view_motion", view_motion), 0.0, 1.0)
 	fullscreen = data.get("fullscreen") is bool and data["fullscreen"]
 	return true
 

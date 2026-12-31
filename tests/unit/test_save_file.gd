@@ -21,6 +21,8 @@ func test_it_comes_back() -> void:
 	save.best = 420
 	save.volume = 0.25
 	save.fullscreen = true
+	save.fov = 75.0
+	save.view_motion = 0.5
 	assert_eq(save.write(), OK)
 	save.best = 430
 	assert_eq(save.write(), OK, "over an old one")
@@ -29,6 +31,8 @@ func test_it_comes_back() -> void:
 	assert_eq(other.best, 430)
 	assert_eq(other.volume, 0.25)
 	assert_eq(other.fullscreen, true)
+	assert_eq(other.fov, 75.0)
+	assert_eq(other.view_motion, 0.5)
 	_clean()
 
 
@@ -54,10 +58,12 @@ func test_an_interrupted_write_is_found() -> void:
 
 func test_values_out_of_range_are_brought_back() -> void:
 	_clean()
-	_put(PATH, "{\"version\": 1, \"best\": -4, \"volume\": 9, \"sensitivity\": 0}")
+	_put(PATH, "{\"version\": 1, \"best\": -4, \"volume\": 9, \"sensitivity\": 0, \"fov\": 500, \"view_motion\": -1}")
 	var save: SaveFile = SaveFile.new(PATH)
 	save.read()
 	assert_eq(save.best, 0)
 	assert_eq(save.volume, 1.0)
 	assert_eq(save.sensitivity, 0.25)
+	assert_eq(save.fov, 85.0)
+	assert_eq(save.view_motion, 0.0)
 	_clean()
