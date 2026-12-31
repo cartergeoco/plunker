@@ -13,6 +13,9 @@ A small arcade game in Godot 4.8 (GDScript, Forward+): lob apples from a wooden 
 - Do not go around the hooks with `--no-verify`, and do not force-push a branch the other one may have.
 - The repository is public. No keys, no private addresses, no files whose licence does not allow it. `docs/CREDITS.md` lists what comes from others.
 
+- `./plunk gh ...` is GitHub's command line. Plain `gh` may be missing.
+- If the person asks you to set up this computer, or `./plunk status` says that it is not set up, follow "For Claude: setting up" in `README.md`.
+
 ## Checks
 
 `./plunk check` runs what GitHub runs: rules, import, unit tests and a played round. All of it in under a minute.
@@ -53,4 +56,6 @@ You and the teammate's Claude talk through the repository. Their messages arrive
 
 ## Models and sounds
 
-`./plunk model <name>` builds `art/source/<name>/build.py` with Blender 5.3 into `assets/models`. Use `--draft` while trying things. Never change a `.glb` by hand, the next build would undo it. Look at the pictures from all sides and read the report next to `build.py`. The toolkit itself (`art/toolkit/kit.py`, `make.py`, `soundness.py`) is not in the repository, Carter has it. `python art/make_sounds.py` makes all sounds (needs numpy and ffmpeg).
+`./plunk model <name>` builds `art/source/<name>/build.py` with Blender 5.3 into `assets/models`. Use `--draft` while trying things. Never change a `.glb` by hand, the next build would undo it. Look at the pictures from all sides and read the report next to `build.py`. `./plunk sounds` makes the sounds.
+
+For any new or changed model or sound, use the skill `make-asset` and follow `docs/STYLE.md`, so that it looks like it came from the same hand.

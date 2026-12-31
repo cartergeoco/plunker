@@ -32,7 +32,7 @@ jobs:
       matrix:
         include:
           - { name: Windows, runner: windows-latest, folder: windows, extra: --software, templates: "~/AppData/Roaming/Godot/export_templates" }
-          - { name: Mac, runner: macos-latest, folder: macos, templates: "~/Library/Application Support/Godot/export_templates" }
+          - { name: Mac, runner: macos-latest, folder: macos, bare: "env PATH=/usr/bin:/bin:/usr/sbin:/sbin", templates: "~/Library/Application Support/Godot/export_templates" }
     defaults:
       run:
         shell: bash
@@ -55,8 +55,11 @@ jobs:
           key: godot-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/godot.json') }}
       - run: rm .lfs-list
 
+      # A new Mac has no Homebrew: only what Apple brings along, with its older Python.
       - name: Set up, as on a new computer
-        run: ./plunk setup
+        run: ${{ matrix.bare }} ./plunk setup
+      - name: Git finds LFS by itself, as in the hooks
+        run: ${{ matrix.bare }} git lfs ls-files > .git/lfs-files
       - name: Rules, import, tests and a played round
         run: ./plunk check
       - name: Nothing in the repository was changed by that

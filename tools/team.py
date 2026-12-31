@@ -1,6 +1,7 @@
 """The one command of the team, the same on Windows and on a Mac.
 
   plunk setup            gets this computer ready: Git, hooks, Godot, first import. Run it once, and again any time
+  plunk sign-in          connects this folder with your GitHub account
   plunk status           where you stand, and what the other one is changing right now
   plunk sync             brings in what is new on main (and on your branch), without losing your changes
   plunk start <topic>    a new branch from the newest main, for one piece of work
@@ -9,11 +10,13 @@
   plunk lock <file>      tells the other one that you are changing a scene or model; plunk unlock, plunk locks
 
   plunk tell <message>   leaves a message for the other one and their Claude
+  plunk gh ...           GitHub's command line, also where it is not installed
   plunk inbox            shows the messages that are new to you; --all shows the last 20
 
   plunk play | edit      start the game or the Godot editor
   plunk import           imports new assets and writes their id files
   plunk model <name>     builds art/source/<name> with Blender into assets/models (add --draft for a quick look)
+  plunk sounds [name ..] makes the sounds of art/make_sounds.py, all or only these
   plunk build            exports the game for this computer into build/ (--smoke also plays it)
 
 Needs Python 3.9 or newer and Git, nothing else.
@@ -40,6 +43,9 @@ ROOT = lint.ROOT
 WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"
 PIN = json.loads((ROOT / "tools" / "godot.json").read_text(encoding="utf-8"))
 HOME = ROOT / "tools" / "godot"
+#: Git LFS and GitHub's command line, if this computer did not have them. No installer, no administrator.
+PROGRAMS = ROOT / "tools" / "bin"
+os.environ["PATH"] = os.environ["PATH"] + os.pathsep + str(PROGRAMS)
 MAIN = "origin/main"
 #: Messages between the two of us: a branch of empty commits, so that nothing in it can ever conflict.
 BOARD = "team-log"
@@ -129,17 +135,19 @@ def godot():
 
 def download(entry, folder):
     """Fetches a pinned file with curl, which both systems bring along with their own certificates, and checks it."""
-    target = folder / entry["file"]
-    say(f"Downloading {entry['file']} from GitHub ...")
-    run("curl", "-fL", "--retry", "4", "--progress-bar" if sys.stderr.isatty() else "-sS", "-o", target,
-        f"{PIN['source']}/{PIN['version']}/{entry['file']}")
-    digest = hashlib.sha512()
+    url = entry.get("url") or f"{PIN['source']}/{PIN['version']}/{entry['file']}"
+    name = url.rpartition("/")[2]
+    target = folder / name
+    say(f"Downloading {name} from GitHub ...")
+    run("curl", "-fL", "--retry", "4", "--progress-bar" if sys.stderr.isatty() else "-sS", "-o", target, url)
+    kind = "sha512" if "sha512" in entry else "sha256"
+    digest = hashlib.new(kind)
     with open(target, "rb") as file:
         for block in iter(lambda: file.read(1 << 20), b""):
             digest.update(block)
-    if digest.hexdigest() != entry["sha512"]:
+    if digest.hexdigest() != entry[kind]:
         target.unlink()
-        raise Stop(f"{entry['file']} is not the file it should be (its SHA-512 differs). Try again on another network.")
+        raise Stop(f"{name} is not the file it should be (its checksum differs). Try again on another network.")
     return target
 
 
@@ -157,6 +165,21 @@ def get_godot():
             with zipfile.ZipFile(archive) as packed:
                 packed.extractall(HOME)
     return godot()
+
+
+def get_program(name):
+    """Makes sure that git-lfs or gh is here: the computer's own, or a pinned one in tools/bin."""
+    if shutil.which(name):
+        return
+    entry = json.loads((ROOT / "tools" / "programs.json").read_text(encoding="utf-8"))[name].get(this_computer())
+    if not entry:
+        raise Stop(f"{name} is missing. Get Git from https://git-scm.com, which brings it along.")
+    PROGRAMS.mkdir(parents=True, exist_ok=True)
+    target = PROGRAMS / (name + (".exe" if WINDOWS else ""))
+    with tempfile.TemporaryDirectory() as temporary:
+        with zipfile.ZipFile(download(entry, Path(temporary))) as packed, packed.open(entry["member"]) as source, open(target, "wb") as file:
+            shutil.copyfileobj(source, file)
+    target.chmod(0o755)
 
 
 def templates_home():
@@ -177,6 +200,17 @@ def get_templates():
             for name in [*wanted, "version.txt"]:
                 with packed.open(f"templates/{name}") as source, open(home / name, "wb") as target:
                     shutil.copyfileobj(source, target)
+
+
+def sound_python():
+    """A Python of our own in tools/python, because a Mac does not let anyone add packages to its own."""
+    home = ROOT / "tools" / "python"
+    python = home / ("Scripts/python.exe" if WINDOWS else "bin/python")
+    if not python.is_file():
+        run(sys.executable, "-m", "venv", home)
+    if run(python, "-c", "import numpy, soundfile", quiet=True, check=False).returncode:
+        run(python, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "numpy", "soundfile")
+    return python
 
 
 def import_assets():
@@ -493,14 +527,8 @@ def build(smoke=False, shots=None, software=False):
 
 # ------------------------------------------------------------------ setup
 
-def setup():
-    say(f"Setting up on {this_computer()} ...")
-    version = tuple(map(int, re.search(r"(\d+)\.(\d+)", git("--version")).groups()))
-    if version < (2, 35):
-        raise Stop("Git is too old, 2.35 or newer is needed. " + ("Run: brew install git" if MAC else "Get it from https://git-scm.com"))
-    if git("lfs", "version", check=False) is None:
-        raise Stop("Git LFS is missing, which carries the models and sounds. " +
-                   ("Run: brew install git-lfs" if MAC else "Get it from https://git-lfs.com"))
+def configure():
+    """The settings that make Git behave the same for both. Only for this repository, nothing outside it changes."""
     for key, value in {
         "core.hooksPath": ".githooks",      # the checks before a commit and a push, the same for both
         "core.autocrlf": "false",           # .gitattributes decides about line ends
@@ -514,10 +542,53 @@ def setup():
         git("config", "--local", key, value)
     # Without its own hooks: .githooks/pre-push calls Git LFS already.
     git("lfs", "install", "--local", "--skip-repo")
+    program = Path(shutil.which("git-lfs") or "git-lfs")
+    if program.parent == PROGRAMS:
+        # Nobody else's PATH knows tools/bin, so Git gets the whole path: for its filters, and for `git lfs` itself.
+        quoted = f'"{program.as_posix()}"'
+        git("config", "--local", "alias.lfs", f"!{quoted}")
+        git("config", "--local", "filter.lfs.clean", f"{quoted} clean -- %f")
+        git("config", "--local", "filter.lfs.smudge", f"{quoted} smudge -- %f")
+        git("config", "--local", "filter.lfs.process", f"{quoted} filter-process")
+
+
+def account():
+    """Connects this folder with the person's GitHub account. Returns what only the person can do."""
+    who = gh("api", "user", "--jq", '"\\(.login) \\(.id)"')
+    if not who:
+        return ["Sign in to GitHub: plunk sign-in. It shows a code to type in on https://github.com/login/device"]
+    login, number = who.split()
+    if MAC:
+        # Git asks the GitHub command line for the password. The empty line switches off what the Mac has set.
+        helper = "credential.https://github.com.helper"
+        git("config", "--local", "--replace-all", helper, "")
+        git("config", "--local", "--add", helper, f'!"{shutil.which("gh")}" auth git-credential')
+    if not git("config", "--local", "user.email", check=False):
+        # This repository is public. The address that GitHub made for this account keeps the person's own out of it.
+        git("config", "--local", "user.name", login)
+        git("config", "--local", "user.email", f"{number}+{login}@users.noreply.github.com")
+    say(f"ok  GitHub as {login}, commits as {git('config', 'user.email')}")
+    repository = web().partition("github.com/")[2]
+    if gh("api", f"repos/{repository}", "--jq", ".permissions.push") == "true":
+        say("ok  may write to the repository")
+        return []
+    invited = gh("api", "user/repository_invitations", "--jq", f'.[] | select(.repository.full_name == "{repository}") | .html_url')
+    if invited:
+        return [f"Accept the invitation: {invited}"]
+    return [f"{login} may not write to {repository} yet. Ask its owner for an invitation, or sign in with another account."]
+
+
+def setup():
+    say(f"Setting up on {this_computer()} ...")
+    version = tuple(map(int, re.search(r"(\d+)\.(\d+)", git("--version")).groups()))
+    if version < (2, 35):
+        raise Stop("Git is too old, 2.35 or newer is needed. " +
+                   ("Update the Command Line Tools in System Settings, Software Update." if MAC else "Get it from https://git-scm.com"))
+    get_program("git-lfs")
+    get_program("gh")
+    configure()
+    say("Fetching models and sounds ...")
     git("lfs", "pull")
-    if not git("config", "user.email", check=False):
-        say('Tell Git who you are: git config user.name "..." and git config user.email "..."')
-        say("  This repository is public. GitHub has an address for you that hides your own: https://github.com/settings/emails")
     say(f"ok  Git {'.'.join(map(str, version))} with LFS and hooks")
     say(f"ok  Godot {PIN['version']}: {get_godot()}")
     say("Importing the assets. The first time takes a minute ...")
@@ -525,12 +596,22 @@ def setup():
     if bad:
         raise Stop("\n".join(bad))
     say("ok  assets")
-    if gh("auth", "status") is None:
-        say("--  GitHub's command line is missing or signed out, so pull requests are opened in the browser instead of by `plunk hand-in`.")
-        say("    " + ("brew install gh" if MAC else "winget install GitHub.cli") + ", then: gh auth login")
+    left = account()
+    if left:
+        say("LEFT TO DO, by the person, and then plunk setup again:")
+        for item in left:
+            say("  " + item)
     else:
-        say("ok  GitHub command line")
-    say("Ready. plunk play starts the game, plunk edit the editor.")
+        say("Ready. plunk play starts the game, plunk edit the editor.")
+
+
+def sign_in():
+    """Shows a code, and waits until the person has typed it in on GitHub's page."""
+    get_program("gh")
+    if gh("api", "user") is None:
+        run("gh", "auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--skip-ssh-key", "--web")
+    for item in account():
+        say("LEFT TO DO: " + item)
 
 
 def open_app(*args):
@@ -545,14 +626,14 @@ def open_app(*args):
 def hook(name, args):
     """What .githooks calls."""
     if name == "pre-commit":
-        if branch() == "main" and os.environ.get("PLUNK_ALLOW_MAIN") != "1":
+        if branch() == "main":
             raise Stop("Work goes on a branch, and your changes come along: plunk start <topic>")
         bad = lint.problems()
         if bad:
             raise Stop("Not committed:\n" + "\n".join("  " + b for b in bad))
     elif name == "pre-push":
         refs = [line.split() for line in sys.stdin.read().splitlines()]
-        if any(len(ref) > 2 and ref[2] == "refs/heads/main" for ref in refs) and os.environ.get("PLUNK_ALLOW_MAIN") != "1":
+        if any(len(ref) > 2 and ref[2] == "refs/heads/main" for ref in refs):
             raise Stop("main only changes through pull requests: plunk hand-in")
 
 
@@ -573,6 +654,10 @@ def main():
 
     if command == "setup":
         setup()
+    elif command == "sign-in":
+        sign_in()
+    elif command == "gh":
+        return run("gh", *rest, check=False).returncode
     elif command == "status":
         status("--brief" in rest)
     elif command == "sync":
@@ -612,9 +697,9 @@ def main():
         if bad:
             return 1
     elif command == "model":
-        if not (ROOT / "art" / "toolkit" / "make.py").is_file():
-            raise Stop("The modelling toolkit is not in this repository. Ask Carter for art/toolkit (kit.py, make.py, soundness.py).")
         return run(sys.executable, ROOT / "art" / "toolkit" / "make.py", *rest, check=False).returncode
+    elif command == "sounds":
+        return run(sound_python(), ROOT / "art" / "make_sounds.py", *rest, check=False).returncode
     elif command == "build":
         shots = next((r.partition("=")[2] for r in rest if r.startswith("--shots=")), None)
         build("--smoke" in rest, shots, "--software" in rest)

@@ -1,17 +1,20 @@
 """Makes every sound of the game out of arithmetic, so that nothing needs a licence.
 
-Run: python art/make_sounds.py      (needs numpy and ffmpeg)
+Run: plunk sounds             all of them
+     plunk sounds splash quack  only these
 """
-import subprocess
 import sys
 import wave
 from pathlib import Path
 
 import numpy as np
+import soundfile
 
 RATE = 44100
 OUT = Path(__file__).resolve().parent.parent / "assets" / "audio"
 dice = np.random.default_rng(5)
+wanted = set(sys.argv[1:])
+made = set()
 
 
 def time(seconds):
@@ -68,18 +71,22 @@ def close(sound, peak):
 
 
 def save(name, sound, ogg=False):
+    if wanted and name not in wanted:
+        return
+    made.add(name)
     OUT.mkdir(parents=True, exist_ok=True)
+    if ogg:
+        with soundfile.SoundFile(OUT / f"{name}.ogg", "w", RATE, 1 if sound.ndim == 1 else sound.shape[1], "VORBIS", format="OGG") as file:
+            # In pieces, because the encoder overflows its stack if it gets a long sound at once.
+            for at in range(0, len(sound), RATE):
+                file.write(np.clip(sound[at:at + RATE], -1, 1))
+        return
     data = (np.clip(sound, -1, 1) * 32767).astype("<i2")
-    path = OUT / f"{name}.wav"
-    with wave.open(str(path), "wb") as file:
+    with wave.open(str(OUT / f"{name}.wav"), "wb") as file:
         file.setnchannels(1 if data.ndim == 1 else data.shape[1])
         file.setsampwidth(2)
         file.setframerate(RATE)
         file.writeframes(data.tobytes())
-    if ogg:
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-c:a", "libvorbis", "-q:a", "4", "-map_metadata", "-1",
-                        "-fflags", "+bitexact", "-flags:a", "+bitexact", str(path.with_suffix(".ogg"))], check=True)
-        path.unlink()
 
 
 def note(step):
@@ -207,5 +214,6 @@ if __name__ == "__main__":
     shots()
     pond()
     music()
-    print(f"{len(list(OUT.glob('*.wav')) + list(OUT.glob('*.ogg')))} sounds in {OUT}")
-    sys.exit(0)
+    print(f"Made {', '.join(sorted(made)) or 'nothing'} in {OUT}")
+    if wanted - made:
+        sys.exit(f"There is no sound called {', '.join(sorted(wanted - made))}")
