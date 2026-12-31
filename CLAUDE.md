@@ -30,7 +30,7 @@ If the person only asks a question or wants to try something out, none of this i
 
 ## Checks
 
-`./plunk check` runs what GitHub runs: rules, import, unit tests and a played round. All of it in under a minute.
+`./plunk check` runs what GitHub runs: rules, import, unit tests, a played round and every move of the first-person player. All of it in under a minute.
 
 - One test file: `<godot> --headless --path . -s res://tests/run_tests.gd -- <part of its name>`. `./plunk setup` prints where Godot is.
 - `./plunk build --smoke --shots=screenshots` exports the game, plays it and takes pictures. Look at them after a visible change.
@@ -41,8 +41,9 @@ If the person only asks a question or wants to try something out, none of this i
 | --- | --- |
 | `src/core` | The rules of the game. No nodes, no drawing, no clock of its own: the same seed and the same shots give the same round. All numbers for balancing are in `tuning.gd` |
 | `src/play` | Shows what `src/core` does, and turns input into shots. `game.gd` holds the states |
+| `src/player` | The first-person player: `player.gd` moves the body, `player_view.gd` the camera, `player_controls.gd` reads keys and controller. All numbers are in `player_tuning.gd` |
 | `src/world`, `src/ui`, `src/audio` | Pond and scenery, menus and score, sounds |
-| `src/dev` | The player that plays by itself for the checks |
+| `src/dev` | The player that plays by itself for the checks, and the movement test course (`./plunk play movement_test`) |
 | `tests` | Unit tests for `src/core` |
 | `art` | Where models and sounds come from. Godot does not see it |
 | `tools`, `plunk` | The team command. Standard Python 3.9 only |

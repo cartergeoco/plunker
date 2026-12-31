@@ -15,7 +15,7 @@
 
   plunk listen           waits until a message comes in. Claude runs it in the background
 
-  plunk play | edit      start the game or the Godot editor
+  plunk play | edit      start the game or the Godot editor; play movement_test starts that scene
   plunk import           imports new assets and writes their id files
   plunk model <name>     builds art/source/<name> with Blender into assets/models (add --draft for a quick look)
   plunk sounds [name ..] makes the sounds of art/make_sounds.py, all or only these
@@ -615,6 +615,8 @@ def check():
     jobs = {
         "tests": [editor, "--headless", "--path", ROOT, "-s", "res://tests/run_tests.gd"],
         "played round": [editor, "--headless", "--path", ROOT, "--", "--smoke"],
+        # A fixed clock lets it run as fast as the computer can, and the same way each time.
+        "player moves": [editor, "--headless", "--path", ROOT, "--fixed-fps", "60", "res://scenes/movement_test.tscn", "--", "--check"],
     }
     results = {}
 
@@ -828,7 +830,13 @@ def main():
             raise Stop("GitHub does not answer about locks")
         say("\n".join(f"{path}  {who}" for path, who, _ in found) or "Nothing is locked.")
     elif command == "play":
-        open_app()
+        if rest:
+            scene = f"scenes/{one().removeprefix('scenes/').removesuffix('.tscn')}.tscn"
+            if not (ROOT / scene).is_file():
+                raise Stop(f"There is no {scene}")
+            open_app(f"res://{scene}")
+        else:
+            open_app()
     elif command == "edit":
         open_app("--editor")
     elif command == "import":

@@ -11,6 +11,20 @@ Lob apples from a wooden mortar into buckets that drift on a pond. A round takes
 | Pause | Esc or P | Start |
 | Fullscreen | F11 | |
 
+### First-person prototype
+
+`./plunk play movement_test` opens a test course for the first-person player that the next game is built on.
+
+| | Mouse and keyboard | Controller |
+| --- | --- | --- |
+| Move and look | WASD, mouse | Left and right stick |
+| Sprint | Shift | Click the left stick |
+| Jump, climb a ledge | Space, keep running at the ledge | A |
+| Crouch | C | Click the right stick |
+| Dodge | Ctrl | B |
+| Slide | Ctrl or C in a sprint | B in a sprint |
+| Start again, pause | R, Esc | Back, Start |
+
 Made with Godot 4.8 and Blender. Runs on Windows 10 and newer (64-bit) and on macOS 13 and newer.
 
 ## Get started with Claude
