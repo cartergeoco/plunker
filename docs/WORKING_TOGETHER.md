@@ -1,5 +1,9 @@
 # Working together
 
+## With Claude
+
+Say what you want in the game. Claude syncs, makes the branch, locks what cannot be merged, commits, pushes and opens the pull request without being asked. It asks you before it merges. Its habits are in [CLAUDE.md](../CLAUDE.md), and hooks in `.claude/settings.json` stop it from changing files on main or files that the other one has locked. The rest of this page is what it does, and how to do it by hand.
+
 ## A day
 
 1. `./plunk sync` brings in what is new. Work that is not committed is kept.
@@ -15,7 +19,7 @@ In PowerShell it is `.\plunk`, everywhere else `./plunk`.
 Two changes in the same script usually merge by themselves. Scenes, models, pictures and sounds do not. For those:
 
 - `./plunk lock scenes/world.tscn` tells GitHub that the file is yours for now. The other one sees it in `plunk status`, and Git refuses their push of a changed copy.
-- `./plunk unlock scenes/world.tscn` after the merge. `./plunk locks` lists them all.
+- `./plunk unlock scenes/world.tscn` after the merge, or `./plunk sync`, which does it by itself. `./plunk locks` lists them all.
 - Keep scenes small. Two people can work on two scenes at the same time.
 
 GitHub's issues are the list of what there is to do. Assign yourself before you start, and write "Closes #12" into the pull request.

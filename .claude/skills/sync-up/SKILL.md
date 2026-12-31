@@ -1,6 +1,6 @@
 ---
 name: sync-up
-description: Bring in the teammate's newest work and see what they are changing. Use at the start of work, when asked to sync, pull, update or catch up, before touching a scene or model, and when `plunk status` says that main has moved on.
+description: Bring in the teammate's newest work and see what they are changing. Use on your own before every new piece of work and when asked to sync, pull, update or catch up, before touching a scene or model, and when `plunk status` says that main has moved on.
 ---
 
 1. Run `./plunk status`. It lists the branches of the other one, the files that both of you change, locks and open pull requests.

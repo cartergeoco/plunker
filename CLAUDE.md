@@ -6,12 +6,24 @@ A small arcade game in Godot 4.8 (GDScript, Forward+): lob apples from a wooden 
 
 `./plunk` is the command for everything (`.\plunk` in PowerShell). `./plunk --help` lists it all.
 
-- main always works and only changes through pull requests. Start with `./plunk start <topic>`, end with `./plunk hand-in`. The skills `sync-up` and `hand-in` have the details.
-- `./plunk status` runs when a session begins. If it says that you both change a file, tell the person before going on.
-- Before changing a `.tscn`, `.tres`, a model or a sound: `./plunk lock <file>`, and unlock it after the merge. These files cannot be merged.
-- Small pull requests, merged the same day, avoid most conflicts.
-- Do not go around the hooks with `--no-verify`, and do not force-push a branch the other one may have.
-- The repository is public. No keys, no private addresses, no files whose licence does not allow it. `docs/CREDITS.md` lists what comes from others.
+### Habits
+
+These are yours, not the person's. Do them without being asked, and do not ask whether you should. The person only says what they want in the game, and may not know Git. Say in half a sentence what you did.
+
+1. **Before the first change of a piece of work:** `./plunk sync`, then `./plunk status`, then `./plunk start <topic>`. A new wish that has nothing to do with the branch you are on gets a branch of its own, after the last one is handed in.
+2. **Split the work.** If the other one's branch or messages touch the same system, tell your person, take another part, and `./plunk tell` them what you take. One pull request does one thing. A big wish becomes several small ones, each of which works by itself.
+3. **Lock what cannot be merged:** scenes, `.tres`, models, pictures, sounds. A hook does it when you edit such a file, and `./plunk model` does it too. If you change one in any other way, such as in the Godot editor or with a script, run `./plunk lock <file>` first. `./plunk sync` unlocks it after the merge.
+4. **Commit whenever something works, and push right away,** even when the whole is not finished. The other one only sees what is pushed.
+5. **Hand in as soon as a piece works:** use the skill `hand-in` before you say that you are done. "Done" means that the pull request is open and its checks are green. If a check fails, fix it.
+6. **Then ask for the merge, once:** say what changes for the player and ask "Shall I merge it?". That decision stays with the person. Aim for the same day. After it, `./plunk sync`.
+7. **Tell the other one** about anything they rely on, before you change it.
+8. **Keep private things out.** The repository, its pull requests and `./plunk tell` are public. No keys, no private addresses, nothing from other projects, no files whose licence does not allow it. `docs/CREDITS.md` lists what comes from others.
+
+A hook reminds you with each prompt of what is open. Follow it before you turn to the wish itself. Never go around a hook with `--no-verify` or another tool, and never force-push a branch the other one may have.
+
+If the person only asks a question or wants to try something out, none of this is needed until something is worth keeping.
+
+### Also
 
 - `./plunk gh ...` is GitHub's command line. Plain `gh` may be missing.
 - If the person asks you to set up this computer, or `./plunk status` says that it is not set up, follow "For Claude: setting up" in `README.md`.
