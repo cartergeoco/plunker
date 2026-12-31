@@ -202,16 +202,14 @@ def get_templates():
                     shutil.copyfileobj(source, target)
 
 
-def python_with_numpy():
+def python_for_sounds():
     """A Python of our own in tools/python, because a Mac does not let anyone add packages to its own."""
-    if not shutil.which("ffmpeg"):
-        raise Stop("ffmpeg is missing. Run: " + ("brew install ffmpeg" if MAC else "winget install Gyan.FFmpeg"))
     home = ROOT / "tools" / "python"
     python = home / ("Scripts/python.exe" if WINDOWS else "bin/python")
     if not python.is_file():
         run(sys.executable, "-m", "venv", home)
-    if run(python, "-c", "import numpy", quiet=True, check=False).returncode:
-        run(python, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "numpy")
+    if run(python, "-c", "import numpy, soundfile", quiet=True, check=False).returncode:
+        run(python, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "numpy", "soundfile")
     return python
 
 
@@ -701,7 +699,7 @@ def main():
     elif command == "model":
         return run(sys.executable, ROOT / "art" / "toolkit" / "make.py", *rest, check=False).returncode
     elif command == "sounds":
-        return run(python_with_numpy(), ROOT / "art" / "make_sounds.py", *rest, check=False).returncode
+        return run(python_for_sounds(), ROOT / "art" / "make_sounds.py", *rest, check=False).returncode
     elif command == "build":
         shots = next((r.partition("=")[2] for r in rest if r.startswith("--shots=")), None)
         build("--smoke" in rest, shots, "--software" in rest)

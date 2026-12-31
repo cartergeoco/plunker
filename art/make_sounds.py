@@ -3,12 +3,12 @@
 Run: plunk sounds             all of them
      plunk sounds splash quack  only these
 """
-import subprocess
 import sys
 import wave
 from pathlib import Path
 
 import numpy as np
+import soundfile
 
 RATE = 44100
 OUT = Path(__file__).resolve().parent.parent / "assets" / "audio"
@@ -76,16 +76,18 @@ def save(name, sound, ogg=False):
     made.add(name)
     OUT.mkdir(parents=True, exist_ok=True)
     data = (np.clip(sound, -1, 1) * 32767).astype("<i2")
-    path = OUT / f"{name}.wav"
-    with wave.open(str(path), "wb") as file:
-        file.setnchannels(1 if data.ndim == 1 else data.shape[1])
+    channels = 1 if data.ndim == 1 else data.shape[1]
+    if ogg:
+        # soundfile brings its own encoder. The ffmpeg of Homebrew has none for Vorbis, the only Ogg that Godot plays.
+        with soundfile.SoundFile(OUT / f"{name}.ogg", "w", RATE, channels, "VORBIS", format="OGG", compression_level=0.6) as file:
+            for start in range(0, len(data), RATE):  # in pieces, because the encoder crashes on long sounds in one go
+                file.write(data[start:start + RATE])
+        return
+    with wave.open(str(OUT / f"{name}.wav"), "wb") as file:
+        file.setnchannels(channels)
         file.setsampwidth(2)
         file.setframerate(RATE)
         file.writeframes(data.tobytes())
-    if ogg:
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-c:a", "libvorbis", "-q:a", "4", "-map_metadata", "-1",
-                        "-fflags", "+bitexact", "-flags:a", "+bitexact", str(path.with_suffix(".ogg"))], check=True)
-        path.unlink()
 
 
 def note(step):
