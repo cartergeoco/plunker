@@ -23,6 +23,8 @@ jobs:
       KIT_CPU: 1
     steps:
       - uses: actions/checkout@v7
+      # Only what the characters are sculpted from. The finished models are not needed here.
+      - run: git lfs pull --include="art/base/*"
       - run: brew install --cask blender
       - run: ./plunk sounds click pond
       - run: ./plunk model player_arms --draft
