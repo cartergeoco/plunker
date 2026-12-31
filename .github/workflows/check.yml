@@ -59,7 +59,7 @@ jobs:
       - name: Set up, as on a new computer
         run: ${{ matrix.bare }} ./plunk setup
       - name: Git finds LFS by itself, as in the hooks
-        run: ${{ matrix.bare }} git lfs ls-files | head -3
+        run: ${{ matrix.bare }} git lfs ls-files > .git/lfs-files
       - name: Rules, import, tests and a played round
         run: ./plunk check
       - name: Nothing in the repository was changed by that
