@@ -1,0 +1,12 @@
+name: Task
+description: One piece of work that one of us can take
+body:
+  - type: textarea
+    attributes:
+      label: What should be different afterwards?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Where
+      description: Files, scenes or models it will probably touch, so that we do not both change them

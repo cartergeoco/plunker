@@ -1,0 +1,78 @@
+[gd_scene format=3 uid="uid://dcgtcpy5q048s"]
+
+[ext_resource type="Script" uid="uid://cgaotf5cbbwe6" path="res://src/play/game.gd" id="1_ya4ey"]
+[ext_resource type="PackedScene" uid="uid://c0v5ajavelqm3" path="res://scenes/world.tscn" id="2_eb6dy"]
+[ext_resource type="PackedScene" uid="uid://c7xrjp41q0p5s" path="res://scenes/mortar.tscn" id="3_trceg"]
+[ext_resource type="Script" uid="uid://ch7v5c2wf0vgf" path="res://src/play/pond_view.gd" id="4_a8y0u"]
+[ext_resource type="Script" uid="uid://ci4xrv4occ535" path="res://src/play/splashes.gd" id="5_jkv2x"]
+[ext_resource type="Script" uid="uid://b4ds8xertjwtr" path="res://src/play/aim_dots.gd" id="6_jbj1t"]
+[ext_resource type="Script" uid="uid://bnjofqgvrjd6s" path="res://src/play/popups.gd" id="7_muem4"]
+[ext_resource type="Script" uid="uid://gacobqr2dv5b" path="res://src/play/camera_rig.gd" id="8_dp3eg"]
+[ext_resource type="Script" uid="uid://bm1icpkp6ua5m" path="res://src/audio/sounds.gd" id="9_0ld40"]
+[ext_resource type="Script" uid="uid://sbgue6oo4rb4" path="res://src/ui/hud.gd" id="10_gqmmt"]
+[ext_resource type="Script" uid="uid://bm7at0lrk87rb" path="res://src/ui/menu.gd" id="11_yc10j"]
+
+[node name="Game" type="Node" unique_id=158624657 node_paths=PackedStringArray("pond_view", "mortar", "dots", "camera", "popups", "sounds", "hud", "menu")]
+script = ExtResource("1_ya4ey")
+pond_view = NodePath("Play/Pond")
+mortar = NodePath("Play/Mortar")
+dots = NodePath("Play/AimDots")
+camera = NodePath("Play/Camera")
+popups = NodePath("Play/Popups")
+sounds = NodePath("Sounds")
+hud = NodePath("Pages/Hud")
+menu = NodePath("Pages/Menu")
+
+[node name="World" parent="." unique_id=1350570095 instance=ExtResource("2_eb6dy")]
+process_mode = 1
+
+[node name="Play" type="Node3D" parent="." unique_id=934367132]
+process_mode = 1
+
+[node name="Mortar" parent="Play" unique_id=728136221 instance=ExtResource("3_trceg")]
+physics_interpolation_mode = 2
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+
+[node name="Pond" type="Node3D" parent="Play" unique_id=1200996902 node_paths=PackedStringArray("water", "splashes")]
+script = ExtResource("4_a8y0u")
+water = NodePath("../../World/Water")
+splashes = NodePath("../Splashes")
+
+[node name="Splashes" type="Node3D" parent="Play" unique_id=1183018387]
+script = ExtResource("5_jkv2x")
+
+[node name="AimDots" type="MultiMeshInstance3D" parent="Play" unique_id=1412832953]
+physics_interpolation_mode = 2
+script = ExtResource("6_jbj1t")
+
+[node name="Popups" type="Node3D" parent="Play" unique_id=1167951177]
+script = ExtResource("7_muem4")
+
+[node name="Camera" type="Camera3D" parent="Play" unique_id=1619870385]
+physics_interpolation_mode = 2
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.1, 5)
+fov = 52.0
+near = 0.1
+far = 260.0
+script = ExtResource("8_dp3eg")
+
+[node name="Sounds" type="Node" parent="." unique_id=736378264]
+script = ExtResource("9_0ld40")
+
+[node name="Pages" type="CanvasLayer" parent="." unique_id=1953993851]
+
+[node name="Hud" type="Control" parent="Pages" unique_id=1913524040]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("10_gqmmt")
+
+[node name="Menu" type="Control" parent="Pages" unique_id=2069865841]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("11_yc10j")

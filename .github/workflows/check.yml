@@ -1,0 +1,94 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main, "trial/**"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  rules:
+    name: Rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./plunk lint
+
+  game:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, runner: windows-latest, folder: windows, extra: --software, templates: "~/AppData/Roaming/Godot/export_templates" }
+          - { name: Mac, runner: macos-latest, folder: macos, templates: "~/Library/Application Support/Godot/export_templates" }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      # Models and sounds count against the monthly traffic of Git LFS, so they are kept between runs.
+      - name: List the large files
+        run: git lfs ls-files --long | cut -d ' ' -f 1 | sort > .lfs-list
+      - uses: actions/cache@v6
+        with:
+          path: .git/lfs
+          key: lfs-${{ runner.os }}-${{ hashFiles('.lfs-list') }}
+          restore-keys: lfs-${{ runner.os }}-
+      - uses: actions/cache@v6
+        with:
+          path: |
+            tools/godot
+            ${{ matrix.templates }}
+          key: godot-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/godot.json') }}
+      - run: rm .lfs-list
+
+      - name: Set up, as on a new computer
+        run: ./plunk setup
+      - name: Rules, import, tests and a played round
+        run: ./plunk check
+      - name: Nothing in the repository was changed by that
+        run: |
+          git status --short
+          git diff --stat
+          test -z "$(git status --porcelain)"
+
+      # The Windows machines have no graphics card, the Macs draw with Metal.
+      - name: Export the game and play it
+        run: ./plunk build --smoke --shots=screenshots ${{ matrix.extra }}
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ matrix.folder }}
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Keep the game
+        uses: actions/upload-artifact@v7
+        with:
+          name: plunker-${{ matrix.folder }}
+          path: build/${{ matrix.folder }}
+          retention-days: 14
+
+  # One name to require for main, whatever jobs there are above.
+  all:
+    name: All checks
+    if: always()
+    needs: [rules, game]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "${{ needs.rules.result }} ${{ needs.game.result }}" = "success success"

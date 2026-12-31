@@ -1,0 +1,5 @@
+#!/bin/sh
+# Git tells which refs go where on the standard input. Both checks need it.
+refs=$(cat)
+printf '%s\n' "$refs" | "$(git rev-parse --show-toplevel)/plunk" hook pre-push || exit 1
+printf '%s\n' "$refs" | git lfs pre-push "$@"

@@ -1,0 +1,58 @@
+# Working together
+
+## A day
+
+1. `./plunk sync` brings in what is new. Work that is not committed is kept.
+2. `./plunk start <topic>` makes a branch `<you>/<topic>` from the newest main. One branch for one piece of work.
+3. Work, and commit as you go. Push early (`git push`), even when it is not finished, because the other one's `plunk status` then shows which files you are changing.
+4. `./plunk hand-in "What is different now"` syncs, checks, pushes and opens the pull request.
+5. The other one looks at it. When GitHub's checks are green: `gh pr merge --squash --delete-branch`, or the button on the page.
+
+In PowerShell it is `.\plunk`, everywhere else `./plunk`.
+
+## Who changes what
+
+Two changes in the same script usually merge by themselves. Scenes, models, pictures and sounds do not. For those:
+
+- `./plunk lock scenes/world.tscn` tells GitHub that the file is yours for now. The other one sees it in `plunk status`, and Git refuses their push of a changed copy.
+- `./plunk unlock scenes/world.tscn` after the merge. `./plunk locks` lists them all.
+- Keep scenes small. Two people can work on two scenes at the same time.
+
+GitHub's issues are the list of what there is to do. Assign yourself before you start, and write "Closes #12" into the pull request.
+
+## Messages between the two Claudes
+
+`./plunk tell "I rename Round.score to Round.points, pull before you use it"` leaves a message on the branch `team-log`. The other Claude gets it with its next prompt, once. `./plunk inbox --all` shows the last 20. Starting a branch, locking a file and handing in announce themselves. The messages are as public as the repository.
+
+## When both changed the same thing
+
+`plunk sync` stops, names the files and says what to do. Nothing is lost: during a merge `git merge --abort` goes back to where you were, and changes that you had not committed are also kept in `git stash`. Git remembers how you resolved a conflict and does the same the next time.
+
+## What keeps both computers the same
+
+| | |
+| --- | --- |
+| Godot | `tools/godot.json` pins the version and its checksum. `plunk setup` fetches it into `tools/godot`, away from other versions |
+| Line ends | `.gitattributes` decides, not the computer |
+| Models, pictures, sounds | Git LFS, so that a clone stays quick |
+| Names | `plunk lint` finds upper and lower case mix-ups, names that Windows does not allow, forgotten `.uid` and `.import` files, and scripts a Mac could not run. It runs before each commit |
+| The game | GitHub exports it on real Windows and Mac machines and plays a short round on both |
+
+## Opening the Mac game
+
+The build is not signed by Apple, which needs a paid developer account. After a download through the browser, macOS refuses to open it the first time. Go to System Settings, Privacy & Security, and choose Open Anyway. A game from `plunk play` or `plunk build` on the same Mac opens without that.
+
+## A release
+
+```sh
+git switch main
+./plunk sync
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+GitHub checks it once more and puts both games on the releases page.
+
+## Emergencies
+
+`PLUNK_ALLOW_MAIN=1` in front of a Git command lets it commit or push to main directly. It is for a broken main, not for a hurry.

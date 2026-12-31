@@ -1,0 +1,17 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened, and what should have happened?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: How to make it happen again
+  - type: dropdown
+    attributes:
+      label: Seen on
+      multiple: true
+      options: [Windows, Mac]

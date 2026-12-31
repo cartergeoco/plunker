@@ -1,0 +1,36 @@
+# Made by Godot on each computer
+.godot/
+*.tmp
+
+# Made by plunk
+tools/godot/
+build/*
+screenshots/*
+!build/.gdignore
+!screenshots/.gdignore
+__pycache__/
+
+# Everything in art/source comes out of its build.py
+art/source/*/*
+!art/source/*/build.py
+
+# The modelling toolkit, which is not published
+art/toolkit/kit.py
+art/toolkit/make.py
+art/toolkit/soundness.py
+
+# Systems and editors
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Private
+.env*
+*.pem
+*.key
+*.p12
+.claude/settings.local.json
+CLAUDE.local.md
