@@ -541,7 +541,8 @@ def configure():
     }.items():
         git("config", "--local", key, value)
     # Without its own hooks: .githooks/pre-push calls Git LFS already.
-    git("lfs", "install", "--local", "--skip-repo")
+    # --force, because it otherwise stops at the whole paths below, which an earlier setup wrote.
+    git("lfs", "install", "--local", "--skip-repo", "--force")
     program = Path(shutil.which("git-lfs") or "git-lfs")
     if program.parent == PROGRAMS:
         # Nobody else's PATH knows tools/bin, so Git gets the whole path: for its filters, and for `git lfs` itself.
