@@ -13,7 +13,7 @@ Lob apples from a wooden mortar into buckets that drift on a pond. A round takes
 
 ### First-person prototype
 
-`./plunk play movement_test` opens a test course for the first-person player that the next game is built on.
+`./plunk play movement_test` opens a test course for the new first-person player.
 
 | | Mouse and keyboard | Controller |
 | --- | --- | --- |
