@@ -4,6 +4,7 @@
 
 # Made by plunk
 tools/godot/
+tools/bin/
 tools/python/
 build/*
 screenshots/*

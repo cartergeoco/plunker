@@ -13,6 +13,9 @@ A small arcade game in Godot 4.8 (GDScript, Forward+): lob apples from a wooden 
 - Do not go around the hooks with `--no-verify`, and do not force-push a branch the other one may have.
 - The repository is public. No keys, no private addresses, no files whose licence does not allow it. `docs/CREDITS.md` lists what comes from others.
 
+- `./plunk gh ...` is GitHub's command line. Plain `gh` may be missing.
+- If the person asks you to set up this computer, or `./plunk status` says that it is not set up, follow "For Claude: setting up" in `README.md`.
+
 ## Checks
 
 `./plunk check` runs what GitHub runs: rules, import, unit tests and a played round. All of it in under a minute.
