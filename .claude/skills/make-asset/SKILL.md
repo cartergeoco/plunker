@@ -32,4 +32,4 @@ Metres, Z is up, the front faces -Y, the origin is on the ground in the middle, 
 - Materials: `wood`, `metal`, `stone`, `leather`, `plain`, `paint`, `glow`, `glass`. For others, `Shader`. The grain runs along the longest side, `grain=0/1/2` changes it.
 - `finish` joins, removes hidden faces, unwraps, bakes, exports, imports again, checks and takes the pictures. `cull=False` keeps an inside that will be seen. `below=` for parts that reach under the ground on purpose. `bleed=8` for plants that are seen from far away.
 
-Helpers that a second model could use belong into `kit.py` or `plunker.py`, and an existing model has to be rebuilt to see that nothing broke. If a build fails, the whole log is in `art/source/<name>/build.log`. The first build takes a minute longer.
+Helpers that a second model could use belong into `kit.py` or `plunker.py`, and an existing model has to be rebuilt to see that nothing broke. If a build fails, the whole log is in `art/source/<name>/build.log`. The first build takes a few minutes longer, while Blender prepares the graphics card. If it hangs for more than ten, put `KIT_CPU=1` in front of the command to build without the card.

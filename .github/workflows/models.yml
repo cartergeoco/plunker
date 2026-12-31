@@ -17,7 +17,10 @@ jobs:
   mac:
     name: Build models on a Mac
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
+    env:
+      # Cycles hangs on the virtual graphics card of these machines. A real Mac uses its own.
+      KIT_CPU: 1
     steps:
       - uses: actions/checkout@v7
       - run: brew install --cask blender

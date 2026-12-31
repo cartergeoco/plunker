@@ -622,6 +622,9 @@ def glass(name="Glass", color="#6f8a88", alpha=0.15, rough=0.06):
 def _use_gpu(scene, samples):
     scene.render.engine = "CYCLES"
     scene.cycles.samples = samples
+    if os.environ.get("KIT_CPU"):  # for graphics cards that Cycles hangs on, such as the ones of virtual machines
+        scene.cycles.device = "CPU"
+        return
     prefs = bpy.context.preferences.addons["cycles"].preferences
     for kind in ("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI"):
         try:
