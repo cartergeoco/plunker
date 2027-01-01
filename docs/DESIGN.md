@@ -17,6 +17,14 @@ Steps up to 0.35 m are walked over, slopes up to 46 degrees too. All numbers are
 
 The player is 1.8 m tall, with the eyes at 1.65 m. The hands hang on `HandsMount` below the camera, the body on `BodyMount` at the feet.
 
+## Characters
+
+| Scene in `scenes/characters` | What it does |
+| --- | --- |
+| `player_arms.tscn` | The arms in front of the camera. They swing with the steps, and after a while of standing still the player looks at the gloves |
+| `player_body.tscn` | The rest of the player: seen when looking down, and in the shadow. The steps fit the ground at every speed. With `first_person` off, the whole figure shows |
+| `gubb.tscn` | Gubb, a swamp plumber. His head and eyes follow whoever is near, he waves once and then moves his mouth. `talk(seconds)` makes him speak, there is no voice yet |
+
 ## Look
 
 Soft, brushed surfaces and round edges, strange creatures in realistic light. See [STYLE.md](STYLE.md).

@@ -23,16 +23,18 @@ jobs:
       KIT_CPU: 1
     steps:
       - uses: actions/checkout@v7
-      # Only the recordings that the sounds are made from. The rest would use up the traffic of Git LFS.
-      - run: git lfs pull --include "art/source/*_sounds/*"
+      # Only the recordings and the base meshes that things are made from. The rest would use up the traffic of Git LFS.
+      - run: git lfs pull --include "art/source/*_sounds/*,art/base/*"
       - run: brew install --cask blender
       - run: ./plunk sounds step_wood slide_loop
+      - run: ./plunk model player_arms --draft
       - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: models
           path: |
             art/source/*/preview.png
+            art/source/*/poses.png
             art/source/*/report.md
             art/source/*/build.log
           if-no-files-found: ignore

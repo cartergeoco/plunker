@@ -1,6 +1,7 @@
-"""Build a model:  python art/toolkit/make.py <name> [--draft] [--large]
+"""Build a model:  python art/toolkit/make.py <name> [--look | --draft] [--large]
 
 Runs art/source/<name>/build.py in headless Blender and prints only the useful lines.
+--look   only the clay of a character from art/toolkit/character.py, in seconds.
 --draft  small textures and a quick preview; does not touch assets/models.
 --large  preview at twice the size, to crop and study details.
 """
