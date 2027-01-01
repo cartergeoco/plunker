@@ -28,6 +28,8 @@ jobs:
       - run: brew install --cask blender
       - run: ./plunk sounds step_wood slide_loop
       - run: ./plunk model player_arms --draft
+      # The aliens have a kit of their own that changes parts of this one.
+      - run: ./plunk model foggler_bix --draft
       - if: always()
         uses: actions/upload-artifact@v7
         with:
