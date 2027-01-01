@@ -34,6 +34,7 @@ jobs:
           name: models
           path: |
             art/source/*/preview.png
+            art/source/*/poses.png
             art/source/*/report.md
             art/source/*/build.log
           if-no-files-found: ignore
