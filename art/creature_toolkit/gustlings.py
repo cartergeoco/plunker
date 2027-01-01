@@ -13,7 +13,8 @@ from creature import *
 
 WIND = V((1, 0, 0.15))
 TONE, TIPS, FACE, FLUSH, TEAL = "#5a2f9e", "#d3a9cf", "#ecd569", "#dc4f5e", "#1e9c94"      # bruised purple, sickly yellow, teal
-RAW, BRUISE, SNOT = "#dd7480", "#6e3556", "#c3cf4a"                                          # raw flesh, what creases look like, and what flies out of the nose
+# raw flesh, what creases look like, and what flies out of the nose
+RAW, BRUISE, SNOT = "#dd7480", "#6e3556", "#c3cf4a"
 
 
 # ------------------------------------------------------------- what the wind does
@@ -98,15 +99,6 @@ def clump(clay, tone, bare, root, length, thick, rng, melt=0.012, strands=3, **m
         r = thick * (1.0 if k == 0 else rng.uniform(0.55, 0.8))
         line = [main[0].lerp(p, less) + side * off * (1 - 0.65 * t) for t, p in zip(np.linspace(0, 1, len(main)), main)]
         _lock(clay, tone, [(*p, r * float(_profile(t))) for t, p in zip(np.linspace(0, 1, len(line)), line)], melt)
-
-
-def tuft_ring(clay, points, length=0.12, thick=0.02, seed=0, melt=0.008, tone=None, bare=None, **more):
-    """Puts tufts onto a clay at points on its surface, blown by the wind. Returns the tone for tip_mask()."""
-    rng = np.random.default_rng(seed)
-    bare, tone = bare or clay.copy(), tone or _tone(clay)
-    for p in points:
-        clump(clay, tone, bare, p, length * rng.uniform(0.75, 1.25), thick * rng.uniform(0.8, 1.2), rng, melt, **more)
-    return tone
 
 
 def _tone(clay):
@@ -213,7 +205,7 @@ class Gustling(Being):
         self.ear_sides, self.ear_back = (".R", ".L") if ears is True else (ears,), ear_back
         self.furs = self._materials(tone, tips, brow_color, lid_color)
         self.middle = self.up(0, 0, 0.42)
-        self.third, self.mange = third, mange
+        self.third, self.mange, self.loose = third, mange, {}                     # loose: what hangs, {name of its bones: points}
         self._face(eyes, lids, iris, cheeks)
         self._fur(tufts, tuft, legs, flags)
         if arms:
@@ -278,9 +270,8 @@ class Gustling(Being):
 
     def mouth(self, x):
         """Height of the middle of the mouth, and half of how far it is open, at x in the measure of the face."""
-        xs = (-0.100, -0.05, 0.0, 0.06, 0.12, 0.18, 0.232)
-        return (float(np.interp(x, xs, (-0.130, -0.126, -0.122, -0.114, -0.101, -0.084, -0.064))),
-                float(np.interp(x, xs, (0.005, 0.014, 0.028, 0.043, 0.056, 0.061, 0.036))))
+        xs, high = (-0.100, -0.05, 0.0, 0.06, 0.12, 0.18, 0.232), (-0.130, -0.126, -0.122, -0.114, -0.101, -0.084, -0.064)
+        return float(np.interp(x, xs, high)), float(np.interp(x, xs, (0.005, 0.014, 0.028, 0.043, 0.056, 0.061, 0.036)))
 
     def _face(self, eyes, lids, iris, cheeks):
         f, F, skin = self.f, self.on_face, self.furs["skin"]
@@ -334,7 +325,8 @@ class Gustling(Being):
             clay.add(self._ball(place["3"][0] + V((0, 0.012, 0)), (self.third + 0.013,) * 3), 0.022 * f)
             clay.cut(ball(balls["3"][0], balls["3"][1] * 1.025), 0.003 * f)
         q = lambda p, c: np.linalg.norm(p - np.array(c, "f4"), axis=1)
-        open_ = lambda p: np.min([smoothstep(r * 1.25, r * 1.45, q(p, c)) for c, r in balls.values()], 0) * smoothstep(0.014 * f, 0.022 * f, inside.distance(p))
+        open_ = lambda p: np.min([smoothstep(r * 1.25, r * 1.45, q(p, c)) for c, r in balls.values()], 0) * smoothstep(0.014 * f, 0.022 * f,
+                                                                                                                       inside.distance(p))
         self.warts = scatter(clay, 34, self.seed + 21, lambda p: open_(p) * (p[:, 1] < F(0, 0.03, 0).y), 0.026 * f)
         clay.warts(self.warts, (0.0032 * f, 0.0100 * f), 4, 0.5)
         veins = [[(0.172, -0.08, 0.165), (0.190, -0.08, 0.110), (0.180, -0.08, 0.060), (0.205, -0.08, 0.030)],
@@ -353,7 +345,8 @@ class Gustling(Being):
         deep = lambda p: in_mouth(p) * smoothstep(0.02 * f, 0.075 * f, (p - np.array(F(0, -0.13, 0)))[:, 1])
         sore = near(*[(c, r * 1.5) for c, r in balls.values()], *[(p, 0.014 * f) for p in self.warts[::2]])
         rosy = lambda p: np.maximum(sore(p), blush(p))
-        blush = near((F(0.27, -0.06, -0.03), 0.13 * f), (F(-0.13, -0.10, -0.02), 0.07 * f), (F(0.05, -0.11, -0.19), 0.06 * f), (F(-0.13, -0.1, 0.15), 0.06 * f),
+        blush = near((F(0.27, -0.06, -0.03), 0.13 * f), (F(-0.13, -0.10, -0.02), 0.07 * f), (F(0.05, -0.11, -0.19), 0.06 * f),
+                     (F(-0.13, -0.1, 0.15), 0.06 * f),
                     *[(F(*p[:3]), 0.024 * f) for p in rims[1] + rims[-1]])
         self.clays["face"], self.inside = clay, inside
         self.add(Piece("Face", clay, skin, 3400, "Skin", {"flush": lambda p: rosy(p) * 0.85 * (1 - in_mouth(p)), "belly": in_mouth,
@@ -386,7 +379,8 @@ class Gustling(Being):
                                           ("TeethLow", -1, (-0.022, 0.012, 0.052, 0.078, 0.122, 0.150, 0.186), 0.032, "jaw")):
             row = [F(*(self.face_back(ahead_in(self, clay, x, way)) + V((0, 0.028, -0.006 * way)))) for x in xs_]
             teeth = teeth_row(row, tall * f, 0.0120 * f, 15 + way, 0.55, way > 0, 0.0017 * f, 0.55)
-            teeth.add(rope([(*(p + V((0, 0.004, -0.008 * way)) * f), 0.0070 * f) for p in row], 0, 3), 0.002 * f)           # joined in the gum, or all but one are lost
+            # joined in the gum, or all but one are lost
+            teeth.add(rope([(*(p + V((0, 0.004, -0.008 * way)) * f), 0.0070 * f) for p in row], 0, 3), 0.002 * f)
             self.add(Piece(name, teeth, self.furs["teeth"], 380, "Skin",
                            {"flush": near(*[(p, 0.020 * f) for p in row])}, bone=bone))
             gum = self._block(row, 0.05 * f, 0.0022 * f)
@@ -402,9 +396,10 @@ class Gustling(Being):
             slime.add(rope([(*p[:3], p[3] * (0.75 + 0.55 * max(0, math.sin(i * 1.9 + k)))) for i, p in enumerate(line)], 0, 3), 0.004 * f)
             slime.add(ball(line[-1][:3], (0.0155 * f, 0.0110 * f, 0.0115 * f)), 0.008 * f)
         slime.add(limb(F(0.088, -0.200, -0.050), 0.012 * f, F(0.090, -0.206, -0.014), 0.010 * f), 0.008 * f)
-        self.add(Piece("Snot", slime, self.furs["slime"], 240, "Skin", {"wet": lambda p: np.ones(len(p))}, bone="head", thin=True))
+        self.add(Piece("Snot", slime, self.furs["slime"], 240, "Skin", {"wet": lambda p: np.ones(len(p))}, only=["snot1", "snot2"], thin=True))
         lip = F(*(self.face_back(ahead_in(self, clay, 0.170, -1)) + V((0, -0.006, 0.010))))
-        spit = self._block([lip, lip + V((0.34, 0, -0.16)) * f, lip + V((0, 0, 0.14)) * f], 0.05 * f, 0.0020 * f)
+        spit = self._block([lip, lip + V((0.36, 0, -0.20)) * f, lip + V((0, 0, 0.14)) * f], 0.05 * f, 0.0020 * f)
+        self.loose["snot"] = [F(0.088, -0.203, -0.032), F(0.190, -0.205, -0.030), F(0.350, -0.200, -0.030)]
         for k, (far, droop) in enumerate(((0.30, 0.55), (0.18, 0.95))):
             line = streamer(lip + V((-0.03 * k, 0, -0.004)) * f, far * f, 0.0075 * f, droop, 0.014 * f, 11 + k, 10, 0.25)
             spit.add(rope(line, 0, 3), 0.004 * f).add(ball(line[-1][:3], (0.0140 * f, 0.0100 * f, 0.0105 * f)), 0.008 * f)
@@ -412,16 +407,18 @@ class Gustling(Being):
         spit.add(rope([(*lip, 0.0100 * f), (*lip.lerp(top, 0.35), 0.0034 * f), (*lip.lerp(top, 0.7), 0.0030 * f), (*top, 0.0090 * f)], 0, 4), 0.004 * f)
         spit.add(limb(lip, 0.010 * f, lip + V((-0.045, 0, -0.008)) * f, 0.007 * f), 0.006 * f)
         self.add(Piece("Drool", spit, flesh("Drool", "#dfe6b4", light="#fbfde6", dark="#a9b56c", flush="#dfe6b4", rough=0.06, dab=20, contrast=0.6,
-                                            pores=0.0001), 240, "Skin", bone="jaw", thin=True))
+                                            pores=0.0001), 240, "Skin", only=["drool1", "drool2"], thin=True))
+        self.loose["drool"] = [lip, lip + V((0.12, 0, -0.01)) * f, lip + V((0.30, 0, -0.12)) * f]
         c, r = place[".L"]
         trail = onto_near(clay, [F(c.x + r * 0.98, c.y - 0.01, c.z - 0.045), F(c.x + r + 0.040, -0.08, c.z - 0.030), F(c.x + r + 0.085, -0.05, c.z - 0.006)],
                           F(0.05, 0.10, 0.02), 0.5 * f)
         end = trail[-1] + np.array(WIND * 0.060 * f, "f4") + np.array((0, -0.012 * f, 0))
+        self.loose["tear"] = [V(trail[0]), V(end)]
         drops = self._block([*trail, end], 0.03 * f, 0.0016 * f)
         drops.add(rope([(*trail[0], 0.0060 * f), (*trail[len(trail) // 2], 0.0034 * f), (*trail[-1], 0.0030 * f),
                         (*(V(trail[-1]).lerp(V(end), 0.6)), 0.0050 * f), (*end, 0.0130 * f)], 0, 5))
         self.add(Piece("Tear", drops, flesh("Tear", "#b9dbe0", light="#eafaff", dark="#6fa3b4", flush="#b9dbe0", rough=0.10, dab=20, pores=0.0001), 130, "Eye",
-                       bone="head"))
+                       bone="tear"))
         line = [(0.05, -0.050, -0.128, 0.030), (0.13, -0.085, -0.112, 0.034), (0.205, -0.105, -0.088, 0.034), (0.275, -0.112, -0.070, 0.033),
                 (0.335, -0.100, -0.092, 0.035),
                 (0.395, -0.090, -0.072, 0.033), (0.450, -0.095, -0.040, 0.018)]
@@ -466,9 +463,11 @@ class Gustling(Being):
         clay.cut(ball(c, r * 1.015), 0)
         fine = clay.copy()
         for k in (0.42, 0.72, 1.0):
-            fold = [c + V((math.cos(a) * math.cos(k), -math.sin(a) * math.cos(k), math.sin(k) * sign)) * (r + t * 1.04) for a in np.linspace(0.3, math.pi - 0.3, 14)]
+            fold = [c + V((math.cos(a) * math.cos(k), -math.sin(a) * math.cos(k), math.sin(k) * sign)) * (r + t * 1.04)
+                    for a in np.linspace(0.3, math.pi - 0.3, 14)]
             fine.cut(rope(fold, r * 0.02, 2), r * 0.08)
-        bone = ("low" if lower else "lid") + side
+        bone, flat = ("low" if lower else "lid") + side, -tilt[1] * sign
+        self.at.setdefault("edges", {})[bone] = [math.degrees(math.asin(edge / math.hypot(1, flat)) + math.atan(flat)), math.degrees(math.atan(tilt[0]))]
         rim = lambda p: 1 - smoothstep(0, r * 0.2, np.abs((p - np.array(c)) @ np.array(up) - over))
         return [Piece(("Low" if lower else "Lid") + side, clay, self.furs["raw" if lower else "lid"], 280 if len(side) > 1 else 140, "Skin",
                       {"flush": rim, "wet": rim}, fine=fine, bone=bone, thin=True)], \
@@ -476,7 +475,7 @@ class Gustling(Being):
 
     def face_back(self, p):
         """From the world into the measure of the face."""
-        return self.face_tilt.inverted() @ (V(p) - self.up(0.045, -0.225 * self.girth, 0.545)) / self.f
+        return self.face_tilt.inverted() @ (V(p) - self.on_face(0, 0, 0)) / self.f
 
     def _front(self, clay, x, z):
         return V(onto_near(clay, [self.on_face(x, -1, z)] * 2, self.on_face(x, 0.05, z), 0.45 * self.f)[0])
@@ -484,10 +483,10 @@ class Gustling(Being):
     def _face_weights(self, p):
         q = (p - np.array(self.on_face(0, 0, 0), "f4")) @ np.array(self.face_tilt, "f4") / self.f
         mid = np.interp(q[:, 0], np.linspace(-0.1, 0.232, 12), [self.mouth(x)[0] for x in np.linspace(-0.1, 0.232, 12)])
-        jaw = (1 - smoothstep(-0.004, 0.004, q[:, 2] - mid)) * (1 - smoothstep(-0.06, 0.02, q[:, 1])) * (1 - smoothstep(0.20, 0.27,
-                                                                                                                        q[:, 0])) * smoothstep(-0.15, -0.09,
-                                                                                                                                               q[:, 0])
-        cheek = smoothstep(0.19, 0.27, q[:, 0]) * (1 - smoothstep(0.04, 0.10, q[:, 2])) * (1 - jaw)
+        x, y, z = q.T
+        jaw = (1 - smoothstep(-0.004, 0.004, z - mid)) * (1 - smoothstep(-0.06, 0.02, y)) * smoothstep(-0.15, -0.09, x)
+        jaw = jaw * (1 - smoothstep(0.20, 0.27, x))
+        cheek = smoothstep(0.19, 0.27, x) * (1 - smoothstep(0.04, 0.10, z)) * (1 - jaw)
         return {"jaw": jaw, "cheek": cheek, "head": 1 - jaw - cheek}
 
     # the fur: clumps of tufts, flat on the windy side, far out in the air on the other
@@ -497,7 +496,8 @@ class Gustling(Being):
         # leaning people need larger blocks
         edge = np.array([tuple(up(x * g, y * g, z)) for x in (-0.36, 0.36) for y in (-0.40, 0.40) for z in (-0.06, 0.94)])
         low = V((min(edge[:, 0].min(), self.base.x - 0.34 * s), edge[:, 1].min(), self.base.z + 0.05 * s if legs else edge[:, 2].min() - 0.08 * s))
-        high = V((edge[:, 0].max() * 0.35 + up(0.36 * g, 0, 0.35).x * 0.65 + tuft[1] * 2.1 * s, edge[:, 1].max(), edge[:, 2].max() + 0.06 * s))
+        high = V((edge[:, 0].max() * 0.35 + up(0.36 * g, 0, 0.35).x * 0.65 + tuft[1] * 2.1 * s, edge[:, 1].max(),
+                  edge[:, 2].max() + 0.06 * s))
         bare = Clay(low, high, 0.0046 * s ** 0.8)
         rot = (0, -self.lean, 0)
         bare.add(ball(up(0.00, 0.000, 0.610), (0.285 * s * g, 0.258 * s * g, 0.240 * s), rot))                        # the head is too large for the rest
@@ -514,8 +514,8 @@ class Gustling(Being):
                 half = (ankle - self.hip[side]).length / 2 * 1.055
                 self.knees[side], _ = knee(self.hip[side], ankle, half, half, (0, -1, 0))
                 joint = self.knees[side]
-                bare.add(limb(self.hip[side], 0.078 * s, joint, 0.040 * s), 0.05 * s).add(limb(joint, 0.038 * s, ankle + V((0, 0, 0.03)) * s, 0.033 * s),
-                                                                                          0.02 * s)
+                bare.add(limb(self.hip[side], 0.078 * s, joint, 0.040 * s), 0.05 * s)
+                bare.add(limb(joint, 0.038 * s, ankle + V((0, 0, 0.03)) * s, 0.033 * s), 0.02 * s)
                 bare.add(ball(joint + V((0, -0.008, 0)) * s, (0.056 * s, 0.054 * s, 0.050 * s)), 0.02 * s)                 # knobbly knees
                 bare.add(ball(joint.lerp(ankle, 0.35) + V((0, 0.014, 0)) * s, (0.043 * s, 0.045 * s, 0.075 * s)), 0.03 * s)
         for k in range(5):                                                                                            # ribs on both sides
@@ -537,7 +537,7 @@ class Gustling(Being):
             free = free * (1 - self.bald(p)) if self.bald else free
             free = free * (1 - mangy(p)) * np.where(p[:, 2] < up(0, 0, -0.02).z, 0.30, 1.0)
             return np.where((p[:, 2] < self.base.z + 0.10 * s) & bool(legs), 0, free)
-        behind, air = self.middle.x + 0.16 * s * g, join(bare.copy(), face)                                  # the wind also goes round the face
+        behind, air = self.middle.x + 0.16 * s * g, join(bare.copy(), face)                 # the wind also goes round the face
         fringe = lambda p: where(p) * np.exp(-((face.distance(p) - 0.014 * s) / (0.014 * s)) ** 2)
         for p in scatter(bare, 24, self.seed + 9, fringe, 0.050 * s):
             lee = float(smoothstep(-0.3, 0.5, outward(bare, p).dot(WIND)))
@@ -601,7 +601,6 @@ class Gustling(Being):
             ribbon(groove, hollow, turns[1:-1], 0.0080 * s, 0.006 * s)
             tone = _tone(ear)
             rng = np.random.default_rng(self.seed + 11)
-            bare = ear.copy()
             for p, t in list(zip(pts, turns))[1:]:
                 for way in (-1, 1):
                     edge = V(p[:3]) + V(t).normalized() * p[3] * way
@@ -635,8 +634,8 @@ class Gustling(Being):
             at = lambda along_, side_, deep: wrist + (way * along_ + across * side_ + palm * deep) * h
             clay = self._block([shoulder, elbow, wrist, at(0.24, 0, 0), at(0.1, 0.1, 0), at(0.1, 0, 0.14), at(0.1, -0.1, -0.05)], 0.09 * a, 0.0033 * a ** 0.8)
             clay.add(limb(shoulder, 0.058 * a, elbow, 0.031 * a)).add(limb(elbow, 0.030 * a, wrist, 0.026 * a), 0.02 * a)
-            clay.add(ball(elbow + V((0, 0.006, -0.006)) * a, 0.043 * a), 0.018 * a).add(ball(elbow.lerp(wrist, 0.35), (0.036 * a, 0.036 * a, 0.036 * a)),
-                                                                                        0.03 * a)
+            clay.add(ball(elbow + V((0, 0.006, -0.006)) * a, 0.043 * a), 0.018 * a)
+            clay.add(ball(elbow.lerp(wrist, 0.35), 0.036 * a), 0.03 * a)
             bare, tone, rng = clay.copy(), _tone(clay), np.random.default_rng(self.seed + i)
             skin_ends = lambda p: (p - np.array(wrist)) @ np.array(way) < -0.045 * a
             for p in scatter(clay, 13, self.seed + i, lambda p: skin_ends(p) * (1.0 - self.bald(p) if self.bald else 1.0), 0.045 * a):
@@ -717,10 +716,11 @@ class Gustling(Being):
              "jaw": Bone(F(-0.02, 0.0, -0.115), F(0.06, -0.13, -0.165), "head", 0.08 * f), "cheek": Bone(F(0.19, -0.02, -0.055), F(0.345, -0.01, -0.02),
                                                                                                          "head", 0.08 * f, ahead),
              **chain("tongue", [self.tongue[1], self.tongue[2], self.tongue[4], self.tongue[6]], "jaw", 0.035 * f)}
-        for i, z in enumerate((0.16, 0.36, 0.56, 0.76), 1):
-            b[f"fur{i}"] = Bone(up((0.25, 0.23, 0.27, 0.22)[i - 1] * self.girth, 0.03, z), up((0.25, 0.23, 0.27, 0.22)[i - 1] * self.girth, 0.03,
-                                                                                              z) + WIND * 0.26 * s,
-                                ("hips", "spine", "chest", "head")[i - 1], 0.13 * s, ahead, soft=0.06 * s)
+        for name, line in self.loose.items():
+            b.update(chain(name, line, "jaw" if name == "drool" else "head", 0.05 * f) if len(line) > 2 else {name: Bone(*line, "head", 0.05 * f, ahead)})
+        for i, (x, z) in enumerate(((0.25, 0.16), (0.23, 0.36), (0.27, 0.56), (0.22, 0.76)), 1):
+            root = up(x * self.girth, 0.03, z)
+            b[f"fur{i}"] = Bone(root, root + WIND * 0.26 * s, ("hips", "spine", "chest", "head")[i - 1], 0.13 * s, ahead, soft=0.06 * s)
         for side in (".R", ".L"):
             b["brow" + side] = Bone(self.at["brow" + side], self.at["brow" + side] + WIND * 0.15 * f, "head", 0.05 * f, ahead)
             if side in getattr(self, "ears", {}):
@@ -728,7 +728,7 @@ class Gustling(Being):
                 b["ear1" + side] = Bone(e[0], e[2], "head", 0.06 * s, ahead, soft=0.05 * s)
                 b["ear2" + side] = Bone(e[2], e[-1], "ear1" + side, 0.06 * s, ahead, soft=0.06 * s)
             if arms:
-                shoulder, elbow, wrist, way, palm, across = self.arm[side]
+                shoulder, elbow, wrist, way, palm, _ = self.arm[side]
                 a = s ** 0.8
                 b["upperarm" + side] = Bone(shoulder, elbow, "chest", 0.055 * a, ahead, soft=0.045 * a)
                 b["forearm" + side] = Bone(elbow, wrist, "upperarm" + side, 0.042 * a, ahead, soft=0.030 * a)
@@ -740,6 +740,14 @@ class Gustling(Being):
                 b["shin" + side] = Bone(joint, ankle, "thigh" + side, 0.065 * s, ahead, soft=0.035 * s)
                 b["foot" + side] = Bone(ankle, foot + V((0, -0.17, 0.03)) * s, "shin" + side, 0.09 * s, soft=0.04 * s)
         self.bones.update(b)
+
+    def finish(self, name, **options):
+        held = {n for p in self.pieces for n in ([p.bone] if p.bone else p.only or [])}
+        # some have things of their own instead
+        for n in ("snot2", "snot1", "drool2", "drool1", "tear", "brow.R", "brow.L", "ear2.R", "ear1.R", "ear2.L", "ear1.L"):
+            if n not in held and not any(b.parent == n for b in self.bones.values()):
+                self.bones.pop(n, None)
+        super().finish(name, **options)
 
 
 def ahead_in(who, clay, x, way):

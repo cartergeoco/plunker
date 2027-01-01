@@ -4,50 +4,25 @@
 
 Reads moves/<name>.py and writes art/source/<name>/moves_<clip>.png, one picture after the other from left to right.
 --from: front side back three (the default, half from the side) low. --close: the face only. --start=1.0 --stop=2.0: a part of the clip."""
-import json
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import last_rig  # noqa: E402
 from creature import *  # noqa: E402
 import creature  # noqa: E402
 
-words = sys.argv[sys.argv.index("--") + 1:]
-flags = {a[2:].split("=")[0]: a.split("=", 1)[1] if "=" in a else "" for a in words if a.startswith("--")}
-name, *wanted = [a for a in words if not a.startswith("--")]
-if not (creature.RIGS / f"{name}.blend").is_file():
-    raise SystemExit(f"{name} has no rig yet. Build it once with --draft.")
-note = json.loads((creature.RIGS / f"{name}.json").read_text(encoding="utf-8"))
-kit.reset()
-with bpy.data.libraries.load(str(creature.RIGS / f"{name}.blend")) as (there, here):
-    here.objects = there.objects
-for ob in here.objects:
-    bpy.context.scene.collection.objects.link(ob)
-bpy.context.view_layer.update()
-
-
-def points(x):
-    """Lists of three numbers become vectors again."""
-    if isinstance(x, dict):
-        return {k: points(v) for k, v in x.items()}
-    if isinstance(x, list):
-        return V(x) if len(x) == 3 and all(isinstance(v, (int, float)) for v in x) else [points(v) for v in x]
-    return x
-
-
-bones = {n: Bone(b["head"], b["tail"], b["parent"], b["radius"], b["up"], b["soft"]) for n, b in note["bones"].items()}
-who = SimpleNamespace(at=points(note["at"]), bones=bones, face=note["face"], name=name)
+(name, *wanted), flags = last_rig.arguments()
+who, rig, bodies = last_rig.load(name)
+bones = who.bones
 clips = creature.clips_of(name, who)
-rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
-bodies = [o for o in bpy.data.objects if o.type == "MESH"]
 rest = {n: rig.data.bones[n].matrix_local.copy() for n in bones}
 corners = np.concatenate([character._points(o.data) for o in bodies])
 low, high = corners.min(0), corners.max(0)
 middle, tall = V((low + high) / 2), float(np.max(high - low)) * 1.35
 way = {"front": (0, -1, 0.05), "side": (1, 0, 0.05), "other": (-1, 0, 0.05), "back": (0, 1, 0.05), "three": (0.75, -1, 0.15),
        "low": (0.5, -1, -0.15)}[flags.get("from", "three")]
-at, wide = (V(note["face"][0]), note["face"][1] * 1.2) if "close" in flags else (middle, tall)
+at, wide = (V(who.face[0]), who.face[1] * 1.2) if "close" in flags else (middle, tall)
 print("KIT bones:", " ".join(bones))
 
 

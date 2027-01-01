@@ -9,10 +9,77 @@ A soft candle without legs that runs out into its own puddle, with long dripping
 
 The face is a Piece of its own, a thick slab of wax that lies on the body and can slide on it.
 """
+import bmesh
+
+import creature
 from creature import *
+
+creature.COARSE = max(creature.COARSE, 1.2)                                       # real builds need 4.5 GB instead of 7, and nobody sees a difference
 
 PISTACHIO, MINT, LIME, RASPBERRY, BUTTER = "#8ed03c", "#3f9148", "#d2dc2a", "#d11c58", "#f4e26a"      # toxic, swamp, acid, sore, pus
 SIDES = (".R", ".L")
+FACES = {"face": 5000, "body": 4000, "arm": 1500, "lid": 320, "eye": 260, "tongue": 160, "teeth": 560}      # four-sided ones; lid, eye: for 8 cm
+
+
+def few_charts(me, limit=62, crumbs=16, bend=0.72):
+    """Pieces of the texture layout that have less than so many faces join the neighbour with the longest common border. Folds, warts and drips
+    would otherwise make thousands of tiny pieces, and the gaps between them eat up the whole texture.
+    bend: 1 joins only what is flat together, 0.64 half a tube. What bends further is squeezed when it is laid flat, and looks smeared."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    chart, least, middle = [-1] * len(bm.faces), math.cos(math.radians(limit)), {}
+    for seed in sorted(bm.faces, key=lambda f: -f.calc_area()):
+        if chart[seed.index] >= 0:
+            continue
+        chart[seed.index], stack, mine = seed.index, [seed], [seed]
+        while stack:
+            for e in stack.pop().edges:
+                for f in e.link_faces:
+                    if chart[f.index] < 0 and f.normal.dot(seed.normal) > least:
+                        chart[f.index] = seed.index
+                        stack.append(f)
+                        mine.append(f)
+        middle[seed.index] = [len(mine), sum((f.normal * f.calc_area() for f in mine), Vector()), {}, sum(f.calc_area() for f in mine)]
+    for e in bm.edges:
+        sides = {chart[f.index] for f in e.link_faces}
+        if len(sides) == 2:
+            a, b = sides
+            for one, other in ((a, b), (b, a)):
+                middle[one][2][other] = middle[one][2].get(other, 0) + e.calc_length()
+    now = {c: c for c in middle}
+
+    def home(c):
+        while now[c] != c:
+            c = now[c]
+        return c
+    for c in sorted(middle, key=lambda c: middle[c][0]):
+        c = home(c)
+        size, way, border, skin = middle[c]
+        if size >= crumbs:
+            continue
+        near_ = {}
+        for other, long in border.items():
+            other = home(other)
+            if other != c and (way + middle[other][1]).length >= bend * (skin + middle[other][3]):
+                near_[other] = near_.get(other, 0) + long
+        if near_:
+            best = max(near_, key=near_.get)
+            now[c] = best
+            middle[best][0] += size
+            middle[best][1] += way
+            middle[best][3] += skin
+            for other, long in border.items():
+                middle[best][2][other] = middle[best][2].get(other, 0) + long
+    chart = [home(c) for c in chart]
+    for e in bm.edges:
+        e.seam = len({chart[f.index] for f in e.link_faces}) != 1
+    bm.to_mesh(me)
+    bm.free()
+    return len(set(chart))
+
+
+kit._mark_charts = few_charts
 
 
 def wax(name, tone=PISTACHIO, light="#d9ee6a", dark="#1d5226", flush=RASPBERRY, stripes=MINT, belly=LIME, tips=BUTTER, spots=None, spot_size=0.03, rough=0.24,
@@ -50,8 +117,10 @@ def wax(name, tone=PISTACHIO, light="#d9ee6a", dark="#1d5226", flush=RASPBERRY, 
 _clean_eye = eye
 
 
-def eye(name, centre, radius, white="#e9da86", iris="#ee7d1c", vein="#b8152f", look=(0, -1, 0), iris_size=20.0, pupil_size=8.5, slit=2.8, parent="face", faces=420):
+def eye(name, centre, radius, white="#e9da86", iris="#ee7d1c", vein="#b8152f", look=(0, -1, 0), iris_size=20.0, pupil_size=8.5, slit=2.8,
+        parent="face", faces=None):
     """eye() of creature.py, but yellowish, bloodshot up to the iris, and with the pupil of a goat (slit=1 is a round one)."""
+    faces = faces or max(70, round(FACES["eye"] * min(radius / 0.08, 1.4) ** 1.2))
     pieces, bones = _clean_eye(name, centre, radius, white, iris, vein, look, iris_size, pupil_size, slit, parent, faces)
     piece, way = pieces[0], np.array(V(look).normalized(), "f4")
     q = piece._points - np.array(V(centre), "f4")
@@ -83,11 +152,6 @@ def run(points, thick=0.011, drop=0.022, neck=0.8):
     return rope(np.concatenate([places, size[:, None]], 1), 0, 2)
 
 
-def _bump(x, low, top, high):
-    """0 at low, 1 at top, 0 at high."""
-    return smoothstep(low, top, x) * (1 - smoothstep(top, high, x))
-
-
 class Loose(Clay):
     """Clay for many small things that do not touch each other: none of them is dropped."""
 
@@ -100,19 +164,23 @@ class Dribbling(Being):
 
     def __init__(self, height=1.35, puddle=0.6, girth=1.0, lean=(0.05, -0.03), face=0.90, slide=0.20, tilt=25, eyes=(0.075, 0.092), lids=(0.3, 0.5),
                  drips=30, melted=0.4, tone=PISTACHIO, seed=1, arms=True, look_up=58, mouth=0.34, gape=0.046, smile=0.0, smirk=0.0, nose=0.0, teeth=11,
-                 missing=(), shoulders=((-84, 0.60), (80, 0.49)), hands=(None, None), arm_paths=None, hand_pose=None, hand_size=1.2, face_size=None, iris="#e8782a", look=(0.0, 0.0),
-                 lid_lean=(0.12, -0.25), oval=1.0, hunch=0.05, swell=0.10, sores=0, skin=None, more=None):
+                 missing=(), shoulders=((-84, 0.60), (80, 0.49)), hands=(None, None), arm_paths=None, hand_pose=None, hand_size=1.2, face_size=None,
+                 iris="#e8782a", look=(0.0, 0.0),
+                 lid_lean=(0.12, -0.25), oval=1.0, hunch=0.05, swell=0.10, sores=0, skin=None, faces=None, more=None):
         """height of the body, puddle: how far it reaches, girth: 0.7 thin, 1.3 fat. melted: 0 a firm new candle, 1 nearly a puddle.
         face: height of the middle of the face. Below a height of 0.8 it lies on top and looks up by look_up degrees.
-        slide: how much lower the left eye sits. tilt, mouth, gape, smile: lean, width, half the opening and bend of the mouth. smirk: above 0 lifts its left corner, below 0 the right one.
+        slide: how much lower the left eye sits. tilt, mouth, gape, smile: lean, width, half the opening and bend of the mouth.
+        smirk: above 0 lifts its left corner, below 0 the right one.
         eyes, lids: radius and open height (-1 shut, 1 open) of the right and the left one. lid_lean: how the lids lean. look: degrees to its left and up.
         nose: its radius, 0 is none. teeth: how many pegs of hard wax hang in the mouth. missing=(".L",): an empty socket.
         shoulders: (angle, share of the height) of both arms. hands: where the wrists are, or None.
         arm_paths={".L": [(x, y, z), ... or (x, y, z, radius)]}: a way of its own from the shoulder to the wrist.
         hand_pose={".L": "bowl"}: "hang", "flat" (palm down on the puddle), "bowl" (palm up, round a ball of 0.085), "grip", or (way of the fingers, way of
-        the palm, how bent from 0 to 1). hand_size: 1 is small. face_size: scale of everything in the face, by itself it follows the body. oval: above 1 the puddle is wider to the sides than to the front.
+        the palm, how bent from 0 to 1). hand_size: 1 is small. face_size: scale of everything in the face, by itself it follows the body.
+        oval: above 1 the puddle is wider to the sides than to the front.
         hunch: how far the head hangs ahead of the body. swell: how much thicker the head is than it was, above a thinner neck.
         sores: how many holes have melted into the body, with strings across them. The first one has grown teeth of its own.
+        faces: how many the game gets: a factor for all, or {"face": 5000, "body": 4000, "arm": 1500, "lid": 320, "eye": 260, "tongue": 160, "teeth": 560}.
         more: a function of the Dribbling that runs when all clays are ready and before the Pieces are made, to add to who.clays, who.masks and who.covers."""
         super().__init__()
         self.height, self.puddle, self.girth, self.melted, self.seed, self.tilt = height, puddle, girth, melted, seed, tilt
@@ -125,13 +193,15 @@ class Dribbling(Being):
         self.top = min(self.top, height * 0.62)
         self.wax = self.skin_mat = self.lid_mat = skin or wax("Wax", tone)
         self.teeth_mat = flesh("Teeth", "#d9c265", light="#f6ecb0", dark="#6b4a1a", flush="#8c5a24", rough=0.16, dab=60, contrast=1.6, pores=0.0001)
+        self.faces = {**FACES, **faces} if isinstance(faces, dict) else {key: round(n * (faces or 1)) for key, n in FACES.items()}
         self.covers, self.oval, self.hands = [], oval, {}                          # covers: (clay, depth) of clothes that hide the skin below
         self.runs, self.ends = [], []                                            # lines of the drips and their drops, for the colours
         self._rolls = []                                                         # where the wax has slid down onto itself: half rings and bags
         for i in range(round(2 + 6 * melted) if not self.flat else 3):
             share_, ring_ = 0.14 + 0.46 * ((i * 0.382 + self.rng.random() * 0.15) % 1), i % 2 == 0
             tall = height * self.rng.uniform(0.060, 0.095) * (1.0 if ring_ else 1.35)
-            self._rolls.append((height * share_, tall, min((0.022 + 0.034 * melted) * self.rng.uniform(0.75, 1.3), tall * 0.62), self.rng.uniform(0.02, 0.06) * min(height, 1.3),
+            self._rolls.append((height * share_, tall, min((0.022 + 0.034 * melted) * self.rng.uniform(0.75, 1.3), tall * 0.62),
+                                self.rng.uniform(0.02, 0.06) * min(height, 1.3),
                                 i * 2.4 + self.rng.uniform(0, 1.0), self.rng.uniform(1.1, 1.7) if ring_ else self.rng.uniform(0.55, 0.8)))
         self.hand_size, self._face_size = hand_size, face_size
         self._waves = self.rng.uniform(0, math.tau, 9)
@@ -197,7 +267,8 @@ class Dribbling(Being):
     def _shore(self, angle):
         """How far the puddle reaches at an angle."""
         w = self._waves
-        return self.puddle * np.sqrt((np.sin(angle) * self.oval ** 0.5) ** 2 + (np.cos(angle) / self.oval ** 0.5) ** 2) * (0.845 + 0.085 * np.sin(2 * angle + w[6]) + 0.075 * np.sin(3 * angle + w[7]) + 0.05 * np.sin(5 * angle + w[8]))
+        edge = 0.845 + 0.085 * np.sin(2 * angle + w[6]) + 0.075 * np.sin(3 * angle + w[7]) + 0.05 * np.sin(5 * angle + w[8])
+        return self.puddle * np.sqrt((np.sin(angle) * self.oval ** 0.5) ** 2 + (np.cos(angle) / self.oval ** 0.5) ** 2) * edge
 
     def _body(self, drips):
         H, wide = self.height, self.oval ** 0.5
@@ -230,7 +301,8 @@ class Dribbling(Being):
             start = self.skin(a, H * rng.uniform(0.20, 0.34), -0.012)
             foot = self.skin(a, 0.10, 0.0)
             way = V((math.sin(math.radians(a)), -math.cos(math.radians(a)), 0))
-            lines.append(([tuple(start), tuple(foot), tuple(way * (foot.xy.length * 0.45 + far * 0.55) + V((0, 0, 0.034))), tuple(way * far + V((0, 0, 0.022)))],
+            lines.append(([tuple(start), tuple(foot), tuple(way * (foot.xy.length * 0.45 + far * 0.55) + V((0, 0, 0.034))),
+                           tuple(way * far + V((0, 0, 0.022)))],
                           rng.uniform(0.020, 0.030), rng.uniform(0.034, 0.046), 0.03))
         for root_ in self._shoulders:                                            # a soft lump where each arm grows out
             body.add(ball(root_, 0.078 * (0.6 + 0.4 * self.girth)), 0.05)
@@ -245,7 +317,8 @@ class Dribbling(Being):
             stop = max(start - long, 0.07)
             drift = rng.uniform(-9, 9)
             thick = (rng.uniform(0.010, 0.017) if i % 4 else rng.uniform(0.022, 0.030)) * (0.6 + 0.4 * self.girth)
-            line = [tuple(self.skin(a + drift * t + 3 * math.sin(7 * t + i), start + (stop - start) * t, thick * (0.15 + 0.55 * t * t))) for t in np.linspace(0, 1, 7)]
+            line = [tuple(self.skin(a + drift * t + 3 * math.sin(7 * t + i), start + (stop - start) * t, thick * (0.15 + 0.55 * t * t)))
+                    for t in np.linspace(0, 1, 7)]
             lines.append((line, thick, thick * rng.uniform(1.55, 2.1), thick * 0.9))
         for line, thick, drop, melt in lines:
             body.add(run(line, thick, drop), melt)
@@ -273,7 +346,8 @@ class Dribbling(Being):
                 body.cut(ball(c + rise * high * r + side * wide * r - n * r * 0.05, r * size), 0.012)
             for q in (-0.50, 0.12, 0.62)[:3 if i else 2]:
                 top, low_ = c + rise * r * 1.35 + side * q * r * 0.7, c - rise * r * 1.75 + side * (q * 0.9 + 0.15) * r
-                body.add(rope([(*top, 0.011), (*(top.lerp(low_, 0.35) + n * r * 0.06), 0.0048), (*(top.lerp(low_, 0.7) + n * r * 0.02), 0.0042), (*low_, 0.012)], 0, 3), 0.010)
+                body.add(rope([(*top, 0.011), (*(top.lerp(low_, 0.35) + n * r * 0.06), 0.0048),
+                               (*(top.lerp(low_, 0.7) + n * r * 0.02), 0.0042), (*low_, 0.012)], 0, 3), 0.010)
             self.sores.append((c - rise * r * 0.1, r, n, side))
         patch = lambda p: smoothstep(0.10, 0.45, noise(p[:, 0], p[:, 1], p[:, 2], 7.0, self.seed + 40)) * smoothstep(0.10, 0.25, p[:, 2] / H)
         spots = scatter(body, 75, self.seed + 41, patch, 0.020)
@@ -351,7 +425,7 @@ class Dribbling(Being):
         places = {".R": (-0.088 * k, 0.15 * k), ".L": (0.094 * k, 0.15 * k - slide)}
         reach = 0.30 * k + 0.06
         corners = np.array([self.middle + self.across * (a * reach) + self.up * (b * reach * (1.0 if b > 0 else 1.36)) + self.out * c
-                            for a in (-1, 1) for b in (-1, 1) for c in (-(0.40 if self.flat else 0.24) * k, 0.17 * k)])
+                            for a in (-1, 1) for b in (-1, 1) for c in ((-0.40 * k, 0.24 * k) if self.flat else (-0.24 * k, 0.17 * k))])
         face = Clay(corners.min(0), corners.max(0), 0.0030)
         x, y, z = face.grid()
         face.d = np.broadcast_to(self._slab(x, y, z), face.count).astype("f4").copy()
@@ -363,7 +437,8 @@ class Dribbling(Being):
         def line(t):
             """The middle line of the mouth."""
             u = t * half
-            return 0.005 * k + u, vm - lean * u + (smile + abs(self._smirk) * (t * self._smirk > 0)) * 0.06 * k * t * t - 0.022 * k * max(0.0, t - 0.55) ** 1.5 * 4
+            bow = (smile + abs(self._smirk) * (t * self._smirk > 0)) * 0.06 * k * t * t
+            return 0.005 * k + u, vm - lean * u + bow - 0.022 * k * max(0.0, t - 0.55) ** 1.5 * 4
 
         def opening(t):
             return gape * math.sqrt(max(0.0, 1 - abs(t) ** 2.4)) * (1 + 0.30 * t) + 0.0015
@@ -405,7 +480,8 @@ class Dribbling(Being):
                     arc_.append((*self.on(u + du, v + dv, r * (0.05 - 0.05 * n)), r * thick * (0.55 + 0.45 * abs(math.sin(a)))))
                 face.add(rope(arc_, 0, 3), r * 0.11)
                 wrinkles.append([p[:3] for p in arc_])
-            brow = [(*self.on(u + math.cos(a) * r * 1.16, v + math.sin(a) * r * 1.26 + s * math.cos(a) * r * -0.22, r * 0.06), r * 0.23 * (0.6 + 0.4 * math.sin(a)))
+            brow = [(*self.on(u + math.cos(a) * r * 1.16, v + math.sin(a) * r * 1.26 + s * math.cos(a) * r * -0.22, r * 0.06),
+                     r * 0.23 * (0.6 + 0.4 * math.sin(a)))
                     for a in np.linspace(0.35, math.pi - 0.35, 8)]
             face.add(rope(brow, 0, 3), r * 0.20)
         # lips and the hole between them
@@ -423,7 +499,6 @@ class Dribbling(Being):
         for t in np.linspace(-1, 1, 34):
             u, v = line(t)
             h = opening(t)
-            start, way = self._ray(u, v)
             front = self.on(u, v, 0.03 * k)
             deep = self.on(u * 0.62 + 0.002, line(t * 0.62)[1] - 0.006 * k, 0) - self.out * 0.088 * k * (1 - 0.35 * t * t)
             holes.append((front, h, deep, h * 0.55 + 0.014 * k * (1 - t * t)))
@@ -453,7 +528,8 @@ class Dribbling(Being):
             self.ends.append((path[-1], drop))
         face.uneven(12, 0.0045, self.seed + 5)
         face.folds(21, 0.0030, self.seed + 2, (1, 1, 0.25), 0.33)
-        spots = scatter(face, 34, self.seed + 43, lambda p: smoothstep(0.05, 0.40, noise(p[:, 0], p[:, 1], p[:, 2], 8.0, self.seed + 44)) * (self.trunk(*p.T) > 0), 0.017)
+        patch = lambda p: smoothstep(0.05, 0.40, noise(p[:, 0], p[:, 1], p[:, 2], 8.0, self.seed + 44)) * (self.trunk(*p.T) > 0)
+        spots = scatter(face, 34, self.seed + 43, patch, 0.017)
         face.warts(spots, (0.003, 0.0095), self.seed + 45, 0.45)
         self.blisters += [(tuple(p), 0.014) for p in spots[::3]]
         for side, (c, r, way) in self.eyes.items():
@@ -470,26 +546,29 @@ class Dribbling(Being):
     def _pieces(self, lids, look, lid_lean, iris, teeth):
         """The Pieces of body, face, eyes, lids, tongue and teeth."""
         k, face, inside = self.size, self.clays["face"], self.clays["mouth"]
-        vm, gape, holes = self._mouth
+        _, gape, holes = self._mouth
         fine = face.copy().folds(34, 0.0013, self.seed + 9, (1, 1, 1.5), 0.22)
         creases = []
         for side, (c, r, way) in self.eyes.items():
             u, v = self._where(*c)
             for n in range(4):
                 e = 1.30 + 0.17 * n
-                creases.append([self.on(u + math.cos(a) * r * (1.02 + 0.03 * n), v + math.sin(a) * r * e) for a in np.linspace(math.pi * 1.16, math.pi * 1.84, 9)])
+                creases.append([self.on(u + math.cos(a) * r * (1.02 + 0.03 * n), v + math.sin(a) * r * e)
+                                for a in np.linspace(math.pi * 1.16, math.pi * 1.84, 9)])
         for q in (1.10, 1.24):
             creases.append([self.on(*self._mouth_line(t)) + self.up * 0.0 for t in np.linspace(q - 0.05, q + 0.12, 4)])
         fine.carve(creases[:8], 0.0011, 0.005)
         in_mouth = lambda p: 1 - smoothstep(0.0, 0.010, inside.distance(p))
         lips = along([[p[:3] for p in lip] for lip in self.lips.values()], 0.036 * k)
-        bags = near(*[(self.on(self._where(*(c - self.up * r * 1.16))[0], self._where(*(c - self.up * r * 1.16))[1] - r * 0.1 * q, r * 0.1) + self.across * r * q * 0.45, r * 0.62)
-                      for c, r, way in self.eyes.values() for q in (-1, 0, 1)])
+        under = {n: self._where(*(c - self.up * r * 1.16)) for n, (c, r, _) in self.eyes.items()}
+        bags = near(*[(self.on(under[n][0], under[n][1] - r * 0.1 * q, r * 0.1) + self.across * r * q * 0.45, r * 0.62)
+                      for n, (_, r, _) in self.eyes.items() for q in (-1, 0, 1)])
         below = lambda p: 1 - smoothstep(-0.44 * k, -0.30 * k, self._where(*p.T)[1])
         masks = {**self.masks, "stripes": lambda p: self.masks["stripes"](p) * below(p), "belly": lambda p: self.masks["belly"](p) * below(p),
                  "flush": lambda p: np.maximum(np.maximum(lips(p) * 0.95, smoothstep(0.15, 0.75, bags(p)) * 0.85), in_mouth(p)),
                  "deep": lambda p: in_mouth(p) * 0.8, "line": lambda p: in_mouth(p) * 0.3}
-        self.add(Piece("Face", face, self.wax, 6000, "Skin", masks, fine=fine, weights=self._face_weights, thin=True, under=[(self.clays["body"], 0.02), *self.covers]))
+        self.add(Piece("Face", face, self.wax, self.faces["face"], "Skin", masks, fine=fine, weights=self._face_weights, thin=True,
+                       under=[(self.clays["body"], 0.02), *self.covers]))
         self.add(self._body_piece())
         if self.sores:
             self.add(self._stray_teeth())
@@ -505,7 +584,8 @@ class Dribbling(Being):
         tongue = Clay(spread.min(0) - 0.07 * k, spread.max(0) + 0.07 * k, 0.0026)
         a, b = self.on(*self._mouth_line(-0.25)) - self.out * 0.085 * k, self.on(*self._mouth_line(0.22)) - self.out * 0.022 * k
         tongue.add(limb(a - self.up * gape * 0.75, 0.032 * k, b - self.up * gape * 0.85, 0.028 * k))
-        self.add(Piece("Tongue", tongue, flesh("Tongue", "#c02a5c", light="#ee6f92", dark="#6d1238", flush="#8f1c46", rough=0.25, dab=40), 180, "Skin", bone="jaw"))
+        raw = flesh("Tongue", "#c02a5c", light="#ee6f92", dark="#6d1238", flush="#8f1c46", rough=0.25, dab=40)
+        self.add(Piece("Tongue", tongue, raw, self.faces["tongue"], "Skin", bone="jaw", thin=True))
 
     def lip(self, t, up=1, lift=0.0):
         """A point on the edge of the mouth, from its right corner (-1) to the left one (1). lift: outwards."""
@@ -536,13 +616,14 @@ class Dribbling(Being):
                 lean_ = self.across * rng.normal(0, 0.30) + self.out * rng.uniform(-0.25, 0.30)
                 tip = p - (self.up * up - lean_ * 0.8).normalized() * long
                 middle = p.lerp(tip, 0.55) + self.across * rng.normal(0, 0.0025)
-                gums[up].add(rope([(*(p + self.up * up * 0.018 * k), wide * 1.25), (*p, wide * 1.1), (*middle, wide * 0.85), (*tip, wide * 0.30)], 0, 3), 0.003)
+                gums[up].add(rope([(*(p + self.up * up * 0.018 * k), wide * 1.25), (*p, wide * 1.1), (*middle, wide * 0.85), (*tip, wide * 0.30)], 0, 3),
+                             0.003)
         if count > 1:
-            self.add(Piece("TeethLow", gums[-1], self.teeth_mat, 520, "Skin", bone="jaw"))
+            self.add(Piece("TeethLow", gums[-1], self.teeth_mat, round(self.faces["teeth"] * 0.8), "Skin", bone="jaw"))
         gum = gums[1]
-        self.add(Piece("Teeth", gum, self.teeth_mat, 700, "Skin", bone="face"))
+        self.add(Piece("Teeth", gum, self.teeth_mat, self.faces["teeth"], "Skin", bone="face"))
 
-    def lid(self, name, c, r, open_=0.3, lean=(0.1, -0.25), way=None, parent="face", runs=2):
+    def lid(self, name, c, r, open_=0.3, lean=(0.1, -0.25), way=None, parent="face", runs=2, faces=None):
         """A lid like melted cheese: a thick bowl over the ball, with runs that hang over its edge. Bone lid<name>."""
         way = V(way or self.out).normalized()
         side = V((0, 0, 1)).cross(-way).normalized()
@@ -570,10 +651,13 @@ class Dribbling(Being):
         clay.cut(half_space(c - way * r * 0.55, way), 0.004)
         fine = clay.copy()
         for e in (0.45, 0.85):
-            fine.cut(rope([c + ((way * math.cos(a) + side * math.sin(a)) * math.cos(e) + up * math.sin(e)) * (r + t * 1.03) for a in np.linspace(-1.2, 1.2, 14)],
+            fine.cut(rope([c + ((way * math.cos(a) + side * math.sin(a)) * math.cos(e) + up * math.sin(e)) * (r + t * 1.03)
+                           for a in np.linspace(-1.2, 1.2, 14)],
                           r * 0.016, 2), r * 0.07)
         height = lambda p: (p - np.array(edge, "f4")) @ np.array(normal, "f4")
-        piece = Piece("Lid" + name, clay, self.wax, 560, "Skin", {"flush": lambda p: (1 - smoothstep(-r * 0.02, r * 0.20, height(p))) * 0.9, "tips": near(*ends)},
+        faces = faces or max(90, round(self.faces["lid"] * min(r / 0.08, 1.4) ** 1.2))
+        piece = Piece("Lid" + name, clay, self.wax, faces, "Skin", {"flush": lambda p: (1 - smoothstep(-r * 0.02, r * 0.20, height(p))) * 0.9,
+                      "tips": near(*ends)},
                       fine=fine, bone="lid" + name, thin=True)
         return [piece], {"lid" + name: Bone(c, c + way * r * 1.2, parent, r)}
 
@@ -588,16 +672,17 @@ class Dribbling(Being):
         runs = along([line for line, thick in self.runs], 0.016)
         ends = near(*[(p, r * 1.5) for p, r in self.ends[::2]], *self.blisters)
         low = 0.05 / H
-        raw = near(*[(tuple(c - V((0, 0, r * 0.25))), r * 2.9) for c, r, n, side in self.sores]) if self.sores else (lambda p: np.zeros(len(p), "f4"))
+        raw = near(*[(tuple(c - V((0, 0, r * 0.25))), r * 2.9) for c, r, *_ in self.sores]) if self.sores else (lambda p: np.zeros(len(p), "f4"))
         inner = lambda p: smoothstep(0.1, 0.5, raw(p)) * smoothstep(0.010, 0.034, -self.trunk(*p.T))
-        return {"flush": lambda p: smoothstep(0.30, 0.85, raw(p)) * 0.95, "deep": lambda p: inner(p) * 0.75, "stripes": lambda p: smoothstep(0.02 + low, 0.27 + low, share_(p)) * (1 - smoothstep(0.30, 0.74, share_(p))),
+        return {"flush": lambda p: smoothstep(0.30, 0.85, raw(p)) * 0.95, "deep": lambda p: inner(p) * 0.75,
+                "stripes": lambda p: smoothstep(0.02 + low, 0.27 + low, share_(p)) * (1 - smoothstep(0.30, 0.74, share_(p))),
                 "belly": lambda p: 1 - smoothstep(0.02 + low, 0.30 + low, share_(p)),
                 "tips": ends, "wet": lambda p: 0.35 + 0.65 * runs(p)}
 
     def _body_piece(self):
-        body, H = self.clays["body"], self.height
+        body = self.clays["body"]
         fine = body.copy().folds(26, 0.0012, self.seed + 11, (1, 1, 1.6), 0.22)
-        return Piece("Body", body, self.wax, 6000, "Skin", self.masks, fine=fine, weights=self._body_weights, under=self.covers)
+        return Piece("Body", body, self.wax, self.faces["body"], "Skin", self.masks, fine=fine, weights=self._body_weights, under=self.covers, thin=True)
 
     def _stray_teeth(self):
         """Teeth that have come up in the first sore, where no mouth should be."""
@@ -645,7 +730,7 @@ class Dribbling(Being):
     def _body_weights(self, p):
         """The body bends from bottom to top, and the puddle has four lobes of its own."""
         x, y, z = p.T
-        at, H = self._levels(), self.height
+        at = self._levels()
         names = ["puddle"] + [f"body{i}" for i in range(1, 6)]
         centres = [0.0] + [(at[i] + at[i + 1]) / 2 for i in range(1, 6)]
         out = {n: np.interp(z, centres, np.eye(6)[i]) for i, n in enumerate(names)}
@@ -719,16 +804,19 @@ class Dribbling(Being):
         clay.add(rope([(*at(t), float(thick(t))) for t in np.linspace(0, 1, 9)], 0, 4))
         for t, out_ in ((0.90, 0.012), (0.95, 0.008), (0.58, 0.007), (0.12, 0.006)):
             p, q = at(t), at(min(t + 0.03, 1)) - at(t - 0.03)
-            clay.add(ring(p + V((0, 0, -0.003)), q + V((rng.uniform(-0.01, 0.01), rng.uniform(-0.01, 0.01), 0)), float(thick(t)) - 0.004, 0.006 + out_, 16), 0.009)
+            clay.add(ring(p + V((0, 0, -0.003)), q + V((rng.uniform(-0.01, 0.01), rng.uniform(-0.01, 0.01), 0)),
+                          float(thick(t)) - 0.004, 0.006 + out_, 16), 0.009)
         heart = wrist + way * 0.050 * big
         for off, size in ((0.020, 0.034), (-0.018, 0.036)):
             clay.add(ball(heart + wide * off * big, size * big), 0.02)
         tips, drops = [], []
-        for across, long, fat in ((0.040, 0.86, 0.0150), (0.015, 1.22, 0.0160), (-0.010, 0.98, 0.0145), (-0.034, 0.66, 0.0140)):       # long, uneven, with thick joints
+        # long, uneven, with thick joints
+        for across, long, fat in ((0.040, 0.86, 0.0150), (0.015, 1.22, 0.0160), (-0.010, 0.98, 0.0145), (-0.034, 0.66, 0.0140)):
             a = heart + wide * across * big + way * 0.015 * big
             b = a + (way + wide * across * 2.5 * spread + face * (0.35 * curl_ - 0.12)).normalized() * length * big * 0.50 * long
             c = b + (way * (1 - 0.5 * curl_) + wide * across * 2.0 * spread + face * (1.5 * curl_ + 0.10)).normalized() * length * big * 0.52 * long
-            clay.add(rope([(*a, fat * big * 1.15), (*a.lerp(b, 0.55), fat * big * 0.74), (*b, fat * big * 1.16), (*b.lerp(c, 0.5), fat * big * 0.70), (*c, fat * big * 1.10)], 0, 4), 0.010)
+            clay.add(rope([(*a, fat * big * 1.15), (*a.lerp(b, 0.55), fat * big * 0.74),
+                           (*b, fat * big * 1.16), (*b.lerp(c, 0.5), fat * big * 0.70), (*c, fat * big * 1.10)], 0, 4), 0.010)
             tips.append((c, fat * big * 2.6))
         a, b = heart + wide * 0.032 * big - way * 0.02 * big, heart + wide * 0.078 * big + way * 0.030 * big + face * (0.02 + 0.03 * curl_) * big
         c = b + (way + face * (0.5 + curl_ * 0.6)).normalized() * 0.060 * big
@@ -742,7 +830,8 @@ class Dribbling(Being):
             start = p + down * fat * 0.55
             if start.z - long < 0.04:
                 continue
-            clay.add(run([start, start + down * (fat * 0.35 + long * 0.5) + V((0.004, 0, 0)), start + down * (fat * 0.35 + long)], size, size * 2.0), size * 2.2)
+            clay.add(run([start, start + down * (fat * 0.35 + long * 0.5) + V((0.004, 0, 0)),
+                          start + down * (fat * 0.35 + long)], size, size * 2.0), size * 2.2)
             drops.append((start + down * (fat * 0.35 + long), size * 3))
         clay.uneven(16, 0.0045, self.seed + (21 if s < 0 else 22))
         clay.cut(half_space((0, 0, 0.0), (0, 0, 1)), 0.004)
@@ -768,6 +857,11 @@ class Dribbling(Being):
     def _arm_piece(self, side, tips, drops):
         clay, rosy, ends = self.clays["arm" + side], near(*tips), near(*drops) if drops else (lambda p: np.zeros(len(p)))
         fine = clay.copy().folds(40, 0.0012, self.seed + 31, (1, 1, 1.5), 0.22)
-        masks = {"stripes": self.masks["stripes"], "belly": self.masks["belly"], "flush": lambda p: smoothstep(0.12, 0.72, rosy(p)) * 0.95, "tips": ends, "wet": lambda p: np.full(len(p), 0.45)}
-        return Piece("Arm" + side, clay, self.wax, 2300, "Skin", masks, fine=fine, only=[f"{b}{side}" for b in ("arm1", "arm2", "arm3", "hand")],
-                     under=[(self.clays["body"], 0.012), *self.covers])
+        masks = {"stripes": self.masks["stripes"], "belly": self.masks["belly"], "flush": lambda p: smoothstep(0.12, 0.72, rosy(p)) * 0.95,
+                 "tips": ends, "wet": lambda p: np.full(len(p), 0.45)}
+        return Piece("Arm" + side, clay, self.wax, self.faces["arm"], "Skin", masks, fine=fine, only=[f"{b}{side}" for b in ("arm1", "arm2", "arm3", "hand")],
+                     under=[(self.clays["body"], 0.012), *self.covers], thin=True)
+
+    def finish(self, name, size=2048, **options):
+        """Being.finish(). Pieces of the texture layout as large as those of few_charts() may only bend by 57 degrees, or they come to lie on themselves."""
+        super().finish(name, size, **{"widest": 57, **options})

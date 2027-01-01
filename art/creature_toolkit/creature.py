@@ -23,8 +23,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "toolkit"))
 import character
 import kit
+import rescue
 import sculpt
 from character import *
+from mathutils.bvhtree import BVHTree
 
 QUICK = "--quick" in sys.argv
 CARD = "--card" in sys.argv
@@ -33,37 +35,174 @@ if QUICK:
     kit.LOOK = True
 COARSE = 1.9 if QUICK else 1.2 if kit.LOOK or kit.DRAFT else 1.0      # how much larger the cubes of the clay are while trying things
 V = Vector
-_even_mesh, _slow_bake = character.retopo, kit._bake
+_even_mesh, _slow_bake, _fill_dry = character.retopo, kit._bake, kit._fill_misses
+
+
+def _torn(low, high, faces):
+    """What is wrong with an even mesh, or "" if nothing is. QuadriFlow does well with large round things. Narrow, thin and pointed ones get holes,
+    lose whole parts, or many times the faces that were asked for."""
+    def rim(ob):
+        edges = np.empty(len(ob.data.loops), "i4")
+        ob.data.loops.foreach_get("edge_index", edges)
+        return int((np.bincount(edges) == 1).sum())
+
+    got = len(low.data.polygons)
+    if got > faces * 2 + 40:
+        return f"{got} even faces instead of {faces}"
+    if rim(low) > 16 and not rim(high):
+        return f"even faces leave holes with {rim(low)} edges"
+    points = character._points(high.data)
+    surface = BVHTree.FromPolygons([v.co[:] for v in low.data.vertices], [q.vertices[:] for q in low.data.polygons])
+    away = [surface.find_nearest(q)[3] for q in points[::max(1, len(points) // 3000)].tolist()]
+    far = 0.4 * math.sqrt(sum(q.area for q in high.data.polygons) / faces)                     # 0.4 of the side of one face
+    lost = sum(d is None or d > far for d in away) / len(away)
+    return f"even faces lose {lost:.0%} of it" if lost > 0.03 else ""
 
 
 def _retopo(high, faces, name=None):
     """QuadriFlow is slow with very detailed meshes, and gives up on some shapes, on different ones on each system.
-    So it gets a lighter one, and if it fails, less even triangles have to do."""
+    So it gets a lighter one, and if it fails or tears something, less even triangles have to do."""
     light = thin_out(high, 24000, high.name + "_light") if len(high.data.polygons) > 48000 else high
+    low, fault = None, ""
     try:
         low = _even_mesh(light, faces, name or high.name + "_low")
-    except RuntimeError as fault:
-        log(f"  {high.name}: no even mesh ({str(fault).strip().splitlines()[-1][:60]}), thinned out instead")
+        fault = _torn(low, light, faces)
+    except Exception as error:
+        fault = "" if low else f"no even mesh ({str(error).strip().splitlines()[-1][:60]})"
+    if fault:
+        log(f"  {high.name}: {fault}, thinned out instead")
         for ob in [o for o in bpy.data.objects if o.name.split(".")[0] == (name or high.name + "_low") and o not in (high, light)]:
             bpy.data.objects.remove(ob)
         low = thin_out(light, faces, name)
+    try:
+        _close_holes(low, light)
+    except Exception as error:                                                   # a hole is bad, no mesh at all is worse
+        log(f"  {high.name}: holes stay open ({str(error)[:60]})")
     if light is not high:
         bpy.data.objects.remove(light)
     return low
 
 
+def _tidy(low):
+    """Thinning out leaves a triangle without any area now and then. It goes."""
+    if low is None:
+        return
+    low.data.calc_loop_triangles()
+    if any(t.area < 1e-11 for t in low.data.loop_triangles):
+        bm = character.bmesh.new()
+        bm.from_mesh(low.data)
+        character.bmesh.ops.dissolve_degenerate(bm, dist=2e-5, edges=bm.edges)
+        bm.to_mesh(low.data)
+        bm.free()
+
+
+def _close_holes(low, high):
+    """Where the surface folds, QuadriFlow sometimes leaves a hole, some as large as a hand. New faces close it, and their points go onto the detailed surface.
+    Meshes that are open on purpose stay as they are."""
+    edges = np.empty(len(high.data.loops), "i4")
+    high.data.loops.foreach_get("edge_index", edges)
+    if (np.bincount(edges) == 1).any():
+        return
+    bm = character.bmesh.new()
+    bm.from_mesh(low.data)
+    rim = [e for e in bm.edges if e.is_boundary]
+    if rim:
+        points, faces = set(bm.verts), set(bm.faces)
+        character.bmesh.ops.holes_fill(bm, edges=rim, sides=0)
+        new = [f for f in bm.faces if f not in faces]
+        for f in new:
+            beside = next(((a, a.link_loop_radial_next) for a in f.loops if a.link_loop_radial_next.face in faces), None)
+            if beside and beside[0].vert == beside[1].vert:                       # both go the same way along their edge, so one looks inwards
+                f.normal_flip()
+        middles = character.bmesh.ops.poke(bm, faces=[f for f in new if len(f.verts) > 4])["verts"]
+        character.bmesh.ops.subdivide_edges(bm, edges=list({e for v in middles for e in v.link_edges}), cuts=1, use_grid_fill=True)
+        surface = BVHTree.FromPolygons([v.co[:] for v in high.data.vertices], [p.vertices[:] for p in high.data.polygons])
+        for v in bm.verts:
+            if v not in points:
+                v.co = surface.find_nearest(v.co)[0]
+        for f in bm.faces:
+            f.smooth = True
+        bm.to_mesh(low.data)
+        log(f"  {high.name}: {len(new)} holes closed")
+    bm.free()
+
+
 def _bake(*args, **more):
-    """Hollows and edges come from the clay here, so a handful of samples is enough."""
+    """One sample for each point of the pictures is enough: colours and bumps come from the clay, and how dark a point is, is the mean of its four corners."""
     before = kit._use_gpu
-    kit._use_gpu = lambda scene, samples: before(scene, 2 if kit.DRAFT else 3)
+    kit._use_gpu = lambda scene, samples: before(scene, 1)
     try:
         return _slow_bake(*args, **more)
     finally:
         kit._use_gpu = before
 
 
+def _fill_misses(images):
+    """kit.py takes every point without roughness for one that the light mesh did not find, and paints it over with its neighbours.
+    The wettest skins have none at all: bellies, tongues and gums looked like broken glass. What was found has some light (LEAST_LIGHT),
+    by that it is told from the rest here, and gets a trace of roughness."""
+    orm = images["orm"]
+    px = np.empty(orm.size[0] * orm.size[1] * 4, "f4")
+    orm.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    found = px[:, 0] > 0.004
+    px[found, 1] = np.maximum(px[found, 1], 0.03)
+    orm.pixels.foreach_set(px.ravel())
+    orm.update()
+    _fill_dry(images)
+
+
+EYES, EYES_GET = [], 2.2                                        # the numbers of the pieces that are eyes, and how many more picture points they get
+
+
+def _lay_flat(ob, size, angle):
+    """As in character.py, only that eyes get more picture points for their size than the rest: that is where everybody looks."""
+    charts = kit._mark_charts(ob.data, angle)
+    for o in bpy.context.view_layer.objects:
+        o.select_set(o is ob)
+    bpy.context.view_layer.objects.active = ob
+    if not ob.data.uv_layers:
+        ob.data.uv_layers.new(name="UVMap")
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0)
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.average_islands_scale()
+    if EYES:
+        bm = character.bmesh.from_edit_mesh(ob.data)
+        piece, uv = bm.faces.layers.int["piece"], bm.loops.layers.uv.active
+        for f in bm.faces:
+            if f[piece] in EYES:
+                for loop in f.loops:
+                    loop[uv].uv = loop[uv].uv * EYES_GET
+        character.bmesh.update_edit_mesh(ob.data)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    log(f"  {rescue.mend(ob.data)} faces had no picture points, they are laid flat once more")
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, margin_method="FRACTION", margin=6 / size, shape_method="CONCAVE")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return charts
+
+
+def _unwrap(ob, size, widest):
+    """The first layout that will do, or the one with the least overlap. Nobody can see 0.4 %, and every further try takes as long as the first."""
+    tried, enough = {}, 0.004
+    for angle in range(widest, 40, -9):
+        charts = _lay_flat(ob, size, angle)
+        tried[angle] = kit._uv_coverage(ob.data)[1]
+        log(f"  {tried[angle]:.2%} overlap with charts of {angle} degrees")
+        if tried[angle] < enough:
+            return charts
+    best = min(tried, key=tried.get)
+    return charts if best == angle else _lay_flat(ob, size, best)
+
+
 character.retopo = _retopo
+character._unwrap = _unwrap
 kit._bake = _bake
+kit._fill_misses = _fill_misses
 _any_noise = sculpt.noise
 
 
@@ -278,6 +417,7 @@ class Piece(character.Piece):
 
     def __init__(self, name, clay, mat, faces, slot="Cloth", masks=None, under=(), fine=None, **more):
         super().__init__(name, clay, mat, faces, slot, masks, under, fine, **more)
+        _tidy(getattr(self, "low", None))
         self.clay, self.faces = fine or clay, faces
         me = self.high.data
         points, normals = character._points(me), np.empty(len(me.vertices) * 3, "f4")
@@ -480,15 +620,42 @@ def _animate(rig, bones, clips):
         note = {**_on_stage, "bones": {n: {"head": b.head, "tail": b.tail, "parent": b.parent, "radius": b.radius, "up": b.up, "soft": b.soft}
                                        for n, b in bones.items()}}
         where.with_suffix(".json").write_text(json.dumps(_plain(note)), encoding="utf-8")
+        if not kit.DRAFT:                                        # a draft may write over that one, new movements for the game need the rig of the real build
+            (RIGS / "real").mkdir(exist_ok=True)
+            for ending in (".blend", ".json"):
+                (RIGS / "real" / (where.name + ending)).write_bytes(where.with_suffix(ending).read_bytes())
+    bpy.context.scene.render.fps = character.FPS                 # a new scene has 24, and the export would make every clip a quarter longer
     return _all_clips(rig, bones, clips)
 
 
 character._animate = _animate
 
 
+def _reach(self, upper, lower, target, pole):
+    """As in character.py, but turned by the hinge of the joint. Turned by the direction of the knee, a strongly folded leg spins round itself
+    by 180 degrees when its thigh points just there."""
+    a, top, low = self.world(upper).translation, self.bones[upper], self.bones[lower]
+    l1, l2, way = (top.tail - top.head).length, (low.tail - low.head).length, Vector(target) - a
+    far = min(max(way.length, abs(l1 - l2) + 1e-3), (l1 + l2) * 0.9995)
+    way.normalize()
+    side = (Vector(pole) - way * way.dot(Vector(pole))).normalized()
+    cos = (l1 * l1 + far * far - l2 * l2) / (2 * l1 * far)
+    knee, end = a + way * l1 * cos + side * l1 * math.sqrt(max(0, 1 - cos * cos)), a + way * far
+    hinge, before = way.cross(side), (low.tail - top.head).normalized().cross(self._bend_side(upper, lower))
+    for name, start, stop in ((upper, a, knee), (lower, knee, end)):
+        b = self.bones[name]
+        turn = character._frame(stop - start, hinge) @ character._frame(b.tail - b.head, before).inverted()
+        self._set_world_turn(name, turn @ self.rest[name].to_quaternion())
+
+
+character.Pose.reach = _reach
+
+
 def clips_of(name, who):
     """Somebody's movements: what clips(who) in moves/<name>.py returns. who.at and who.bones are there to use."""
     path = Path(__file__).with_name("moves") / f"{name}.py"
+    if str(path.parent) not in sys.path:
+        sys.path.insert(0, str(path.parent))                                     # for what a species shares, moves/all_<species>.py
     return runpy.run_path(str(path))["clips"](who) if path.is_file() else {}
 
 
@@ -588,6 +755,7 @@ def finish_creature(name, pieces, bones, clips, face, size=2048, max_tris=60000,
     face: (point, metres that fit into the picture). more_views: {name: (direction, point, metres)}.
     moments: (clip, seconds) or (clip, seconds, (direction, point, metres)) for poses.png."""
     own = [p for p in pieces if not hasattr(p, "mirror_of")]
+    EYES[:] = [i for i, p in enumerate(own) if p.slot == "Eye" and p.name.startswith("Eye")]          # pearls and drops have that slot too
     bones = _in_order(bones)
     _check(own, bones)
     for p in own:
@@ -606,16 +774,16 @@ def finish_creature(name, pieces, bones, clips, face, size=2048, max_tris=60000,
     folder = kit.ROOT / "source" / name
     (folder / "views.txt").write_text(" ".join(chosen))
     finish_character(name, pieces, bones, clips, size, views=shown, pose_views=poses, max_tris=max_tris, **options)
+    if not (kit.LOOK or kit.DRAFT):
+        lighten(kit.MODELS / f"{name}.glb")                                 # at once: an open Godot would take in the heavy one
     if CARD or not (kit.LOOK or kit.DRAFT):
         _card(folder / "card.png", backdrop, card_from, card_moment)
-    if not (kit.LOOK or kit.DRAFT):
-        lighten(kit.MODELS / f"{name}.glb")
 
 
 def _card(path, backdrop, direction, moment):
     """One large picture on a plain coloured stage."""
     scene = bpy.context.scene
-    wide, tall, samples = (800, 1000, 12) if kit.LOOK else (1000, 1250, 40)
+    wide, tall, samples = (800, 1000, 12) if kit.LOOK else (1000, 1250, 20)
     bodies = [o for o in scene.objects if o.type == "MESH" and not o.hide_render and not o.name.startswith("Icosphere")]
     skeleton = next((o for o in scene.objects if o.type == "ARMATURE"), None)
     if skeleton:
@@ -694,12 +862,13 @@ def lighten(path, quality=92):
     blob = data[20 + size + 8:]
     views = tree["bufferViews"]
     parts = [blob[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]] for v in views]
-    temp_png, temp_jpg = path.with_suffix(".tmp.png"), path.with_suffix(".tmp.jpg")
+    temp_png, temp_jpg = (Path(tempfile.gettempdir()) / f"{path.stem}.tmp.{end}" for end in ("png", "jpg"))      # not in assets, Godot would take them in
     for picture in tree.get("images", []):
         if picture.get("mimeType") != "image/png":
             continue
         temp_png.write_bytes(parts[picture["bufferView"]])
         img = bpy.data.images.load(str(temp_png), check_existing=False)
+        img.pixels[0]                                                            # Blender only reads the file when somebody asks for it
         img.file_format = "JPEG"
         img.filepath_raw = str(temp_jpg)
         img.save(quality=96 if "normal" in picture.get("name", "") else quality)

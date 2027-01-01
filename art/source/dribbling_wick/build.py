@@ -27,7 +27,7 @@ slime = flesh("Slime", "#cfe56a", light="#f8ffc8", dark="#86a53a", flush="#e9f5a
 sore = wax("Sore", "#cf3c66", light="#ff9db2", dark="#6b1a45", stripes=None, belly=None, flush="#7a1d55", rough=0.24)
 raw = wax("Mohawk", stripes="#c92a5c", tips="#f2e7b4", belly=None, rough=0.18, dab=18, dark="#3b6b3a")
 bruise = wax("Bruise", "#8d3385", light="#d884c6", dark="#43154f", stripes=None, belly=None, flush="#5a1a66", rough=0.16)
-pus = kit.glow("Pus", "#ffd83d", 2.0)
+lick = wax("Lick", "#c02f5f", light="#f79ab0", dark="#4d0f33", stripes="#8b2f86", belly=None, tips=BUTTER, flush="#5a1230", rough=0.16, dab=24)
 
 
 def enamel(name):
@@ -40,6 +40,14 @@ def enamel(name):
     return s.done(c, rough=s.noise(20, 3) * 0.2 + 0.2)
 
 
+def blister(name):
+    """A sac full of pus: sore where it grows out of the skin, yellow on top (mask "ripe"), wet, and lit from inside."""
+    s = Shader(name)
+    ripe = s.mask("ripe")
+    c = s.mix(s.mix(rgb("#8a2416"), rgb("#ff9420"), ripe.step(0.0, 0.40)), rgb("#ffe250"), ripe.step(0.35, 0.85))
+    return s.done(c, rough=0.10, emit=c, strength=0.5)
+
+
 def organ(name):
     """Something alive that shines from inside, with veins all over it."""
     s = Shader(name)
@@ -47,6 +55,9 @@ def organ(name):
     line = 1 - (veins - 0.5).step(0.0, 0.05) - (0.5 - veins).step(0.0, 0.05)
     c = s.mix(rgb("#ff9a3c"), rgb("#9c1740"), line * 0.85 + s.cavity() * 0.5)
     return s.done(c, rough=0.15, emit=c, strength=0.9)
+
+
+pus = blister("Pus")
 
 
 # ------------------------------------------------------------------- helpers
@@ -184,20 +195,28 @@ def flake(size=1.0, lean=0.1):
 # ------------------------------------------------- what is part of the wax
 
 TOP, HEM = 0.86, 0.37
-SHAPE = [(-146, TOP - 0.06), (-158, 0.62), (-163, HEM + 0.03), (-152, HEM - 0.045), (-141, HEM - 0.02), (-137, HEM + 0.10), (-131, HEM - 0.01), (-100, HEM - 0.05), (-88, HEM - 0.03),
-         (-84, HEM + 0.07), (-79, HEM + 0.005), (-40, HEM - 0.06), (-22, HEM - 0.03), (-17, HEM + 0.12), (-11, HEM - 0.01), (30, HEM - 0.035), (52, HEM - 0.08), (57, HEM + 0.05), (64, HEM - 0.02),
-         (104, HEM - 0.05), (110, HEM + 0.13), (117, HEM - 0.005), (140, HEM - 0.075), (154, HEM - 0.03), (165, HEM + 0.01), (160, 0.62), (148, TOP - 0.075), (90, TOP - 0.01), (30, TOP + 0.012),
+SHAPE = [(-146, TOP - 0.06), (-158, 0.62), (-163, HEM + 0.03), (-152, HEM - 0.045), (-141, HEM - 0.02), (-137, HEM + 0.10), (-131, HEM - 0.01),
+         (-100, HEM - 0.05), (-88, HEM - 0.03),
+         (-84, HEM + 0.07), (-79, HEM + 0.005), (-40, HEM - 0.06), (-22, HEM - 0.03), (-17, HEM + 0.12), (-11, HEM - 0.01), (30, HEM - 0.035),
+         (52, HEM - 0.08), (57, HEM + 0.05), (64, HEM - 0.02),
+         (104, HEM - 0.05), (110, HEM + 0.13), (117, HEM - 0.005), (140, HEM - 0.075), (154, HEM - 0.03), (165, HEM + 0.01), (160, 0.62), (148, TOP - 0.075),
+         (90, TOP - 0.01), (30, TOP + 0.012),
          (-30, TOP + 0.012), (-90, TOP)]
-COLLAR = [(-146, TOP - 0.060), (-118, TOP + 0.100), (-86, TOP + 0.060), (-30, TOP + 0.095), (30, TOP + 0.095), (86, TOP + 0.055), (120, TOP + 0.100), (148, TOP - 0.075),
+COLLAR = [(-146, TOP - 0.060), (-118, TOP + 0.100), (-86, TOP + 0.060), (-30, TOP + 0.095), (30, TOP + 0.095), (86, TOP + 0.055), (120, TOP + 0.100),
+          (148, TOP - 0.075),
           (120, TOP - 0.05), (90, TOP - 0.02), (0, TOP - 0.005), (-90, TOP - 0.015), (-120, TOP - 0.04)]
 LAPELS = [[(31, TOP - 0.060), (74, TOP - 0.035), (70, TOP - 0.10), (49, TOP - 0.118), (55, TOP - 0.14), (22, TOP - 0.30), (19, TOP - 0.25)],
           [(-32, TOP - 0.072), (-76, TOP - 0.045), (-70, TOP - 0.11), (-48, TOP - 0.128), (-55, TOP - 0.152), (-19, TOP - 0.33), (-17, TOP - 0.27)]]
 POCKET = [(38, 0.505), (84, 0.512), (83, 0.474), (61, 0.460), (39, 0.468)]
-NOSE = ((-0.014, 0.044, -0.010, 0.036), (-0.022, 0.022, 0.026, 0.0240), (-0.028, 0.008, 0.060, 0.0155), (-0.036, -0.022, 0.100, 0.0370), (-0.042, -0.072, 0.100, 0.0500))
-BOILS = {"face": ((-0.172, -0.030, 0.019), (-0.145, -0.062, 0.012), (-0.190, -0.068, 0.010), (0.215, -0.120, 0.016), (-0.045, -0.335, 0.016), (-0.085, -0.320, 0.010)),
-         "body": ((-112, 1.02, 0.022), (-128, 0.975, 0.014), (-106, 0.965, 0.010), (108, 0.99, 0.019), (122, 0.945, 0.012), (-34, 0.245, 0.025), (-20, 0.205, 0.014), (-46, 0.195, 0.012),
+NOSE = ((-0.014, 0.044, -0.010, 0.036), (-0.022, 0.022, 0.026, 0.0240), (-0.028, 0.008, 0.060, 0.0155), (-0.036, -0.022, 0.100, 0.0370),
+        (-0.042, -0.072, 0.100, 0.0500))
+BOILS = {"face": ((-0.172, -0.030, 0.019), (-0.145, -0.062, 0.012), (-0.190, -0.068, 0.010), (0.215, -0.120, 0.016), (-0.045, -0.335, 0.016),
+                  (-0.085, -0.320, 0.010)),
+         "body": ((-112, 1.02, 0.022), (-128, 0.975, 0.014), (-106, 0.965, 0.010), (108, 0.99, 0.019), (122, 0.945, 0.012), (-34, 0.245, 0.025),
+                  (-20, 0.205, 0.014), (-46, 0.195, 0.012),
                   (62, 0.28, 0.016), (74, 0.24, 0.010))}
-EYELETS = {".Brow": ("face", (0.088, 0.222), 0.032), ".Hip": ("body", (30, 0.285), 0.046), ".Arm": ("arm.L", None, 0.027)}        # eyes that swim in the wrong places
+# eyes that swim in the wrong places
+EYELETS = {".Brow": ("face", (0.028, 0.160), 0.037), ".Hip": ("body", (11, 0.262), 0.046), ".Arm": ("arm.L", None, 0.027)}
 own = {"boils": {"face": [], "body": []}, "eyes": {}, "sore": [], "veins": []}
 
 
@@ -211,15 +230,44 @@ class Wilted(Dribbling):
 
     def _arms(self, shoulders, hands, paths, poses):
         root, hip = self.skin(-84, self.height * 0.50, -0.035), self.skin(-52, 0.44, 0.05)
-        paths = {".R": [(*root, 0.050), (*(root + V((-0.14, 0.03, -0.09))), 0.030), (*(root + V((-0.215, 0.0, -0.235))), 0.040), (*(hip + V((-0.105, 0.015, 0.03))), 0.022), (*hip, 0.026)]}
-        return super()._arms(shoulders, hands, paths, {".R": ((0.72, -0.05, -0.55), (0.45, 0.85, 0.0), 0.35)})
+        paths = {".R": [(*root, 0.050), (*(root + V((-0.14, 0.03, -0.09))), 0.030), (*(root + V((-0.215, 0.0, -0.235))), 0.040),
+                        (*(hip + V((-0.105, 0.015, 0.03))), 0.022), (*hip, 0.026)]}
+        root = self.skin(80, self.height * 0.43, -0.035)                          # and the other one dangles, with a limp wrist
+        paths[".L"] = [(*root, 0.050), (*(root + V((0.125, 0.030, -0.075))), 0.029), (*(root + V((0.205, 0.045, -0.235))), 0.038),
+                       (*(root + V((0.215, -0.045, -0.335))), 0.021), (*(root + V((0.225, -0.150, -0.345))), 0.026)]
+        poses = {".R": ((0.72, -0.05, -0.55), (0.45, 0.85, 0.0), 0.35), ".L": ((0.10, -0.42, -0.90), (-0.35, 0.85, -0.38), 0.25)}
+        made = super()._arms(shoulders, hands, paths, poses)
+        big = self.hand_size * (0.7 + 0.3 * self.girth)
+        for side, (tips, _) in made:                                              # two bones in each finger, the numbers are those of _arm()
+            heart, way, palm, thumb = self.hands[side]
+            for i, (off, long) in enumerate(((0.040, 0.86), (0.015, 1.22), (-0.010, 0.98), (-0.034, 0.66))):
+                a = heart + (thumb * off + way * 0.015) * big
+                b = a + (way + thumb * off * 2.5 + palm * (0.35 * poses[side][2] - 0.12)).normalized() * 0.0825 * big * long
+                self.finger(i + 1, side, a, b, tips[i][0], palm)
+            self.bones["thumb" + side] = Bone(heart + thumb * 0.05 * big, tips[4][0], "hand" + side, 0.022, -palm, soft=0.014)
+        return made
+
+    def finger(self, i, side, a, b, c, palm):
+        self.bones[f"finger{i}{side}"] = Bone(a, b, "hand" + side, 0.020, -palm, soft=0.014)
+        self.bones[f"tip{i}{side}"] = Bone(b, c, f"finger{i}{side}", 0.020, -palm, soft=0.012)
+
+    def _face_weights(self, p):
+        """The upper lip has a bone of its own on the left, to sneer with."""
+        held = super()._face_weights(p)
+        up = near((self.lip(0.50, 1, 0.0), 0.095))(p) * held["face"]
+        return {"jaw": held["jaw"], "face": held["face"] - up, "sneer": up}
 
 
 def more(who):
     """Everything that melts into the wax, and the jacket: it has to be there early, because the wax below it is never seen."""
     face, body, arm, k = who.clays["face"], who.clays["body"], who.clays["arm.L"], who.size
+    x, y, z = body.grid()                                                         # the back of the neck is wrung out like a wet cloth
+    round_ = unroll(who, x, y, z)
+    wrung = np.exp(-((z - 1.04) / 0.17) ** 2) * smoothstep(50, 95, np.abs(round_))
+    body.d = (body.d + wrung * (0.030 * (1 - np.abs(np.sin(np.radians(round_) * 3.0 + z * 24))) ** 1.6 - 0.006)).astype("f4")
     own["nose"] = nose = [(*who.on(u, v, lift), r) for u, v, lift, r in NOSE]
-    spots = [("face", who.on(u * k, v * k), who.way(u * k, v * k), r) for u, v, r in BOILS["face"]] + [("body", who.skin(a, z), ahead(a), r) for a, z, r in BOILS["body"]]
+    spots = [("face", who.on(u * k, v * k), who.way(u * k, v * k), r) for u, v, r in BOILS["face"]] + [("body", who.skin(a, z), ahead(a), r) for a, z,
+                                                                                                       r in BOILS["body"]]
     for key, (where, spot, r) in EYELETS.items():
         if where == "face":
             p, way = who.on(spot[0] * k, spot[1] * k), who.way(spot[0] * k, spot[1] * k)
@@ -239,12 +287,13 @@ def more(who):
     own["belly"], own["hole"], own["rim"] = belly, hole, rim
     face.add(rope(nose[:3], 0, 6), 0.016)
     for path, r in ([(0.155, 0.16), (0.175, 0.10), (0.165, 0.045), (0.190, -0.01)], 0.0052), ([(0.175, 0.10), (0.200, 0.075), (0.205, 0.03)], 0.0040), \
-                   ([(-0.05, 0.245), (-0.02, 0.205), (-0.03, 0.165), (0.0, 0.12)], 0.0050), ([(-0.155, -0.06), (-0.165, -0.12), (-0.14, -0.17)], 0.0045):
+                   ([(-0.03, 0.265), (0.0, 0.240), (-0.008, 0.212), (0.016, 0.186)], 0.0050), ([(-0.155, -0.06), (-0.165, -0.12), (-0.14, -0.17)], 0.0045):
         line = [who.on(u * k, v * k, 0.0008) for u, v in curve(path, 5)]
         face.add(rope(line, r, 1), 0.007)
         own["veins"].append(line)
     for path, r in ([(-88, 1.20), (-100, 1.13), (-94, 1.06), (-108, 0.99), (-98, 0.93)], 0.0060), ([(-100, 1.13), (-114, 1.09), (-118, 1.04)], 0.0045), \
-                   ([(95, 1.16), (104, 1.08), (96, 1.02), (106, 0.93)], 0.0055), ([(-12, 0.42), (-22, 0.36), (-14, 0.30), (-24, 0.22)], 0.0060), ([(12, 0.40), (4, 0.33), (14, 0.25), (8, 0.18)], 0.0050):
+                   ([(95, 1.16), (104, 1.08), (96, 1.02), (106, 0.93)], 0.0055), ([(-12, 0.42), (-22, 0.36), (-14, 0.30), (-24, 0.22)],
+                                                                                  0.0060), ([(12, 0.40), (4, 0.33), (14, 0.25), (8, 0.18)], 0.0050):
         line = [who.skin(a, z, 0.0008) for a, z in curve(path, 5)]
         body.add(rope(line, r, 1), 0.008)
         own["veins"].append(line)
@@ -265,7 +314,8 @@ def more(who):
     for where, c, way, r in own["eyes"].values():
         clay = who.clays[where]
         clay.add(ball(c - way * r * 0.2, r * 1.30), r * 0.7)
-        clay.add(rope([c + way * r * 0.55 + V((r * 1.0 * math.cos(a), 0, r * (1.05 + 0.35 * g) * math.sin(a))) for g in (0,) for a in np.linspace(math.pi + 0.3, math.tau - 0.3, 6)], r * 0.24, 3), r * 0.25)
+        clay.add(rope([c + way * r * 0.55 + V((r * 1.0 * math.cos(a), 0, r * (1.05 + 0.35 * g) * math.sin(a))) for g in (0,)
+                       for a in np.linspace(math.pi + 0.3, math.tau - 0.3, 6)], r * 0.24, 3), r * 0.25)
         clay.cut(ball(c, r * 1.03), 0.002)
         own["sore"].append((c, r * 2.0))
     body.add(rope(rim, 0, 3, True), 0.014)
@@ -283,14 +333,13 @@ def more(who):
             face.add(limb(p - who.out * 0.03, 0.020, p + along_ * s * 0.019, 0.0115), 0.016)
             own["sore"].append((p + along_ * s * 0.019, 0.030))
         own["bars"].append((p, along_, long))
-    for side in SIDES:                                                            # long thin fingers, and too many of them
+    for side in SIDES:                                                            # one finger too many
         heart, along_, palm, thumb = who.hands[side]
-        for off, long, bend in ((-0.050, 0.150, 0.35), (0.016, 0.190, 0.10)):
-            a = heart + thumb * off
-            b = a + (along_ + thumb * off * 4 + palm * bend).normalized() * long * 0.5
-            c = b + (along_ + thumb * off * 2 + palm * (bend + 0.9)).normalized() * long * 0.5
-            c.z, b.z = max(c.z, 0.012), max(b.z, 0.014)
-            who.clays["arm" + side].add(rope([(*a, 0.0165), (*((a + b) / 2), 0.0105), (*b, 0.0125), (*((b + c) / 2), 0.0085), (*c, 0.0120)], 0, 4), 0.012)
+        a = heart - thumb * 0.050
+        b = a + (along_ - thumb * 0.45 + palm * 0.25).normalized() * 0.085
+        c = b + (along_ - thumb * 0.25 + palm * 0.95).normalized() * 0.085
+        who.clays["arm" + side].add(rope([(*a, 0.0165), (*((a + b) / 2), 0.0105), (*b, 0.0125), (*((b + c) / 2), 0.0085), (*c, 0.0120)], 0, 4), 0.012)
+        who.finger(5, side, a, b, c, palm)
     veins, thin, sores = along(own["veins"], 0.015), along(own["veins"], 0.0062), near(*own["sore"])
     gape = lambda p: hole[2](*p.T)
     who.masks["line"] = lambda p: thin(p) * 0.75
@@ -316,8 +365,10 @@ def more(who):
     own["jacket"] = jacket
 
 
-who = Wilted(height=1.50, puddle=0.47, girth=0.64, lean=(-0.08, -0.14), face=1.10, slide=0.15, tilt=20, eyes=(0.080, 0.112), shoulders=((-84, 0.50), (80, 0.43)), lids=(0.34, 0.27), drips=18, melted=0.1, seed=7,
-             mouth=0.33, gape=0.038, smile=0.45, teeth=0, lid_lean=(0.20, -0.15), look=(7, -7), face_size=1.12, hand_size=1.45, more=more)
+who = Wilted(height=1.50, puddle=0.47, girth=0.64, lean=(-0.08, -0.14), face=1.10, slide=0.15, tilt=20, eyes=(0.080, 0.112),
+             shoulders=((-84, 0.50), (80, 0.43)), lids=(0.34, 0.27), drips=18, melted=0.1, seed=7,
+             mouth=0.33, gape=0.038, smile=0.45, teeth=0, lid_lean=(0.20, -0.15), look=(7, -7), face_size=1.12, hand_size=1.45,
+             faces={"face": 4800, "body": 3600, "arm": 1800, "lid": 300, "eye": 250}, more=more)
 body, at, bones, jacket, k = who.clays["body"], who.at, who.bones, own["jacket"], who.size
 trunk = ["body1", "body2", "body3", "body4", "body5"]
 part = {p.name: p for p in who.pieces}
@@ -346,6 +397,12 @@ for name in ("Face", "Arm.R", "Arm.L"):
     also(name, "flush", lambda p: np.maximum(sores(p), veins(p) * 0.5))
     also(name, "line", lambda p: thin(p) * 0.75)
 
+for side in SIDES:
+    part["Arm" + side].only += [f"{n}{i}{side}" for n in ("finger", "tip") for i in range(1, 6)] + ["thumb" + side]
+lip = who.lip(0.50, 1, 0.0)
+bones["sneer"] = Bone(lip, lip + who.up * 0.05, "face", 0.05)
+part["Arm.L"]._write("belly", np.zeros(len(part["Arm.L"]._points)))               # green down to the fingers, against the yellow puddle
+
 # ------------------------------------------------- eyes, teeth, slime, boils
 
 for side, small in ((".R", 6.0), (".L", 11.0)):                                    # bloodshot, and no two pupils alike
@@ -357,8 +414,8 @@ for side, small in ((".R", 6.0), (".L", 11.0)):                                 
 for key, (where, c, way, r) in own["eyes"].items():
     parent = {"face": "face", "body": "body1", "arm.L": "arm2.L"}[where]
     look = (way + V((0.3 if key == ".Brow" else -0.2, 0, 0.10 if key == ".Brow" else 0.30))).normalized()
-    who.add(eye(key, c, r, white="#f0e0a0", vein=RASPBERRY, iris="#e8782a", look=look, iris_size=21, pupil_size=8, parent=parent, faces=180),
-            lid(key, c, r, who.wax, 0.30, (0.35, -0.25), 0.17, parent=parent, faces=200, look=way))
+    who.add(eye(key, c, r, white="#f0e0a0", vein=RASPBERRY, iris="#e8782a", look=look, iris_size=27, pupil_size=12, parent=parent, faces=90),
+            lid(key, c, r, who.wax, 0.55, (0.35, -0.25), 0.17, parent=parent, faces=110, look=way))
 rng = np.random.default_rng(23)
 for name, up, count, bone in (("TeethUp", 1, 11, "face"), ("TeethDown", -1, 9, "jaw")):
     spots = [who.lip(t, up, 0) for t in (-0.95, 0.95)]
@@ -371,60 +428,113 @@ for name, up, count, bone in (("TeethUp", 1, 11, "face"), ("TeethDown", -1, 9, "
         gum.add(limb(p + who.up * up * 0.016, wide * 1.15, tip, wide * rng.uniform(0.35, 0.8)), 0.002)
     who.add(Piece(name, loose(gum), who.teeth_mat, 380, "Skin", {"flush": lambda p: np.zeros(len(p))}, bone=bone, thin=True))
 lost = Clay(who.on(0, -0.36 * k) - V((0.2, 0.15, 0.16)), who.on(0, -0.36 * k) + V((0.2, 0.15, 0.32)), 0.0022)
-for u, v, long in ((0.03, -0.315, 0.020), (0.075, -0.350, 0.026), (0.115, -0.320, 0.016), (0.085, -0.285, 0.014), (0.15, -0.27, 0.020)):        # some have slid down to the chin
+# some have slid down to the chin
+for u, v, long in ((0.03, -0.315, 0.020), (0.075, -0.350, 0.026), (0.115, -0.320, 0.016), (0.085, -0.285, 0.014), (0.15, -0.27, 0.020)):
     p = who.on(u * k, v * k)
     lost.add(limb(p - who.out * 0.010, 0.0100, p + who.out * long * 0.8 - who.up * long * 0.7 + who.across * rng.normal(0, 0.006), 0.0052))
 who.add(Piece("TeethLost", loose(lost), who.teeth_mat, 160, "Skin", bone="jaw", thin=True))
 ends = [p + way * s * long for p, way, long in own["bars"] for s in (-1, 1)]
 bars = Clay(np.min(ends, 0) - 0.02, np.max(ends, 0) + 0.02, 0.0024)
 for p, way, long in own["bars"]:
-    bars.add(rope([(*(p - way * long), 0.0030), (*(p - way * long * 0.7), 0.0078), (*(p + who.out * 0.002), 0.0068), (*(p + way * long * 0.7), 0.0080), (*(p + way * long), 0.0030)], 0, 4))
+    bars.add(rope([(*(p - way * long), 0.0030), (*(p - way * long * 0.7), 0.0078), (*(p + who.out * 0.002), 0.0068), (*(p + way * long * 0.7), 0.0080),
+                   (*(p + way * long), 0.0030)], 0, 4))
 who.add(Piece("BoneBars", loose(bars), who.teeth_mat, 200, "Skin", bone="face", thin=True))
+rim, down = who.lip(-0.10, -1, 0.0), V((0, 0, -1))                                  # a long tongue hangs over the lower lip, and it is split
+lap = [V((-0.072, -0.145, 0.818)), rim + V((0.0, 0.012, 0.019)), rim + V((0.002, -0.022, 0.006)), rim + V((0.006, -0.040, -0.060)),
+       rim + V((0.002, -0.046, -0.125)), rim + V((-0.004, -0.052, -0.190))]
+tongue = Clay(np.min(lap, 0) - V((0.09, 0.06, 0.11)), np.max(lap, 0) + V((0.09, 0.05, 0.05)), 0.0021)
+for s, ends in ((-1, ((-0.032, -0.008, 0.002), (-0.060, -0.024, 0.014))), (1, ((0.027, 0.0, -0.030), (0.036, -0.004, -0.080))), (0, ())):
+    half = [p + V((s * w, 0.0035 * (s == 0), 0)) for p, w in zip(lap, (0.011, 0.0205, 0.0220, 0.0210, 0.0185, 0.0165))] + [lap[-1] + V(e) for e in ends]
+    tongue.add(rope([(*p, r - 0.0015 * (s == 0)) for p, r in zip(half, (0.0150, 0.0142, 0.0140, 0.0132, 0.0122, 0.0108, 0.0085, 0.0040))], 0, 5), 0.0070)
+tongue.warts(scatter(tongue, 44, 17, lambda p: (p[:, 1] < rim.y - 0.006) * 1.0, 0.009), (0.0020, 0.0046), 18).uneven(45, 0.0035, 19)
+middle_ = along([lap[:5]], 0.0075)
+who.swap("Tongue", Piece("Tongue", tongue, lick, 420, "Skin",
+                         {"stripes": lambda p: smoothstep(rim.z - 0.06, rim.z - 0.20, p[:, 2]), "line": lambda p: middle_(p) * 0.6,
+                          "wet": lambda p: np.ones(len(p))},
+                         only=["tongue1", "tongue2", "tongue3"], thin=True))
+bones.update(chain("tongue", [lap[0], lap[2], lap[3], lap[5]], "jaw", 0.03))
+
+pulled = []                                                                       # strings of drool between the lips
 ends = [who.lip(t, up, 0) for t in (-0.6, 0, 0.8) for up in (1, -1)]
-drool = Clay(np.min(ends, 0) - V((0.04, 0.05, 0.30)), np.max(ends, 0) + V((0.04, 0.05, 0.04)), 0.0023)
-for t, lean, r in ((-0.52, 0.05, 0.0050), (-0.12, -0.06, 0.0040), (0.30, 0.07, 0.0058), (0.55, -0.03, 0.0042), (0.74, 0.02, 0.0060)):
+drool = Clay(np.min(ends, 0) - 0.05, np.max(ends, 0) + 0.05, 0.0023)
+for t, lean, r in ((-0.52, 0.05, 0.0050), (0.16, -0.04, 0.0040), (0.34, 0.07, 0.0058), (0.55, -0.03, 0.0042), (0.74, 0.02, 0.0060)):
     a, b = who.lip(t, 1, 0.000), who.lip(t + lean, -1, 0.006)
     drool.add(rope([(*a, r * 1.9), (*(a + (b - a) * 0.3), r * 0.75), (*(a + (b - a) * 0.65), r * 0.60), (*b, r * 2.1)], 0, 4))
-for t, long in ((0.30, 0.17), (0.72, 0.25), (-0.5, 0.10)):
+    pulled.append((a, b))
+
+
+def stretched(p):
+    """The upper end of a string stays with the face, the lower one goes with the jaw."""
+    best, share = np.full(len(p), 9.0, "f4"), np.zeros(len(p), "f4")
+    for a, b in pulled:
+        way = np.array(b - a, "f4")
+        t = np.clip((p - np.array(a, "f4")) @ way / (way @ way), 0, 1)
+        d = np.linalg.norm(p - np.array(a, "f4") - t[:, None] * way, axis=1)
+        share, best = np.where(d < best, t, share), np.minimum(best, d)
+    return {"jaw": share, "face": 1 - share}
+
+
+who.add(Piece("Drool", loose(drool), slime, 220, "Skin", weights=stretched, thin=True))
+for name, t, long, r in (("drool", 0.74, 0.27, 0.0050), ("drop", 0.34, 0.17, 0.0044)):          # and what has found its way down
     a = who.lip(t, -1, 0.016)
-    drool.add(run([a, a + V((0.004, -0.012, -long * 0.35)), a + V((-0.003, -0.012, -long * 0.7)), a + V((0.002, -0.010, -long))], 0.0044, 0.0110), 0.004)
-who.add(Piece("Drool", loose(drool), slime, 420, "Skin", bone="jaw", thin=True))
+    way = [a, a + V((0.004, -0.012, -long * 0.35)), a + V((-0.003, -0.012, -long * 0.7)), a + V((0.002, -0.010, -long))]
+    drop = Clay(np.min(way, 0) - 0.04, np.max(way, 0) + 0.04, 0.0021)
+    drop.add(run(way, r, r * 2.5)).add(ball(a, r * 2.2), r)
+    who.add(Piece(name.capitalize() + "Run", drop, slime, 90, "Skin", only=[name + "1", name + "2"], thin=True))
+    bones.update(chain(name, [way[0], way[1] + (way[2] - way[1]) * 0.4, way[3]], "jaw", 0.02))
 for where, bone in (("face", "face"), ("body", None)):
     spots = own["boils"][where]
     blisters = Clay(np.min([p for p, _, _ in spots], 0) - 0.04, np.max([p for p, _, _ in spots], 0) + 0.04, 0.0024)
     for p, way, r in spots:
         blisters.add(ball(p, (r, r, r * 1.05))).add(ball(p + way * r * 0.75, r * 0.38), r * 0.3)
-    who.add(Piece("Boils" + where.capitalize(), loose(blisters), pus, 260, "Glow", bone=bone, only=None if bone else trunk, thin=True))
+    large = [q for q in spots if q[2] >= 0.016]
+    names = [f"boil{len([b for b in bones if b.startswith('boil')]) + i}" for i in range(1, len(large) + 1)]
+    for key, (p, way, r) in zip(names, large):
+        bones[key] = Bone(p - way * r, p + way * r, bone or trunk[max(i for i in range(5) if i == 0 or bones[trunk[i]].head.z < p.z)], r)
+    centres = np.array([tuple(p) for p, _, _ in large], "f4")
+    nearest = lambda p, c=centres: np.linalg.norm(p[:, None] - c[None], axis=2).argmin(1)
+    ripe = lambda p, all_=tuple(spots): np.max([np.clip(((p - np.array(c, "f4")) @ np.array(w, "f4") / r + 0.1) / 1.15, 0, 1)
+                                                * (np.linalg.norm(p - np.array(c, "f4"), axis=1) < r * 1.6)
+                                                for c, w, r in all_], 0)
+    who.add(Piece("Boils" + where.capitalize(), loose(blisters), pus, 200, "Glow", {"ripe": ripe}, thin=True, weights=lambda p, n=names,
+                  f=nearest: {key: (f(p) == i) * 1.0 for i, key in enumerate(n)}))
     reach = [p for p, _, _ in spots] + ([] if bone else [V(q[:3]) for q in own["rim"]])
     rings = Clay(np.min(reach, 0) - 0.05, np.max(reach, 0) + 0.05, 0.0028)
     for p, way, r in spots:
         rings.add(ring(p - way * r * 0.20, way, r * 1.20, r * 0.46, 16), 0.002)
     if not bone:
         rings.add(rope([(*(V(q[:3]) - V((0, 0.004, 0))), q[3] * 0.72) for q in own["rim"]], 0, 3, True))
-    who.add(Piece("Sores" + where.capitalize(), loose(rings.uneven(40, 0.004, 81)), sore, 420, "Skin", bone=bone, only=None if bone else trunk, thin=True))
+    who.add(Piece("Sores" + where.capitalize(), loose(rings.uneven(40, 0.004, 81)), sore, 300, "Skin", bone=bone, only=None if bone else trunk, thin=True))
 
 # ------------------------------------------------------------- in the belly
 
 belly = own["belly"]
 cubes = Clay(belly.at - V((0.09,) * 3), belly.at + V((0.09,) * 3), 0.0018)
-for x, y, z, size, tilt in ((-0.022, -0.030, -0.042, 0.040, (20, 12, 30)), (0.022, -0.024, -0.050, 0.037, (-14, 30, 10)), (0.004, -0.036, -0.008, 0.034, (35, -20, 48))):
+for x, y, z, size, tilt in ((-0.022, -0.030, -0.042, 0.040, (20, 12, 30)), (0.022, -0.024, -0.050, 0.037, (-14, 30, 10)),
+                            (0.004, -0.036, -0.008, 0.034, (35, -20, 48))):
     cubes.add(block(belly(x, y, z), (size, size, size), 0.0065, belly.turned(*tilt)), 0.003)
-who.add(Piece("IceCubes", cubes.uneven(50, 0.003, 71), ice, 260, "Skin", only=trunk))
+who.add(Piece("IceCubes", cubes.uneven(50, 0.003, 71), ice, 260, "Skin", bone="cubes"))
 sac = Clay(belly.at - V((0.10,) * 3), belly.at + V((0.10,) * 3), 0.0022)
-sac.add(ball(belly(-0.014, -0.040, 0.042), (0.033, 0.030, 0.034))).add(ball(belly(0.020, -0.034, 0.046), (0.022, 0.024, 0.027)), 0.012).add(ball(belly(0.008, -0.046, 0.018), 0.020), 0.012)
-who.add(Piece("Gut", sac.uneven(45, 0.005, 73), organ("Gut"), 220, "Glow", only=trunk))
+sac.add(ball(belly(-0.014, -0.040, 0.042), (0.033, 0.030, 0.034))).add(ball(belly(0.020, -0.034, 0.046), (0.022, 0.024, 0.027)),
+                                                                       0.012).add(ball(belly(0.008, -0.046, 0.018), 0.020), 0.012)
+who.add(Piece("Gut", sac.uneven(45, 0.005, 73), organ("Gut"), 220, "Glow", bone="gut"))
+bones["gut"] = Bone(belly(0, -0.075, 0.036), belly(0, -0.010, 0.036), "body2", 0.04)
+bones["cubes"] = Bone(belly(0, -0.060, -0.035), belly(0, 0.0, -0.035), "body2", 0.04)
 ribs = Clay(belly.at - V((0.13, 0.12, 0.13)), belly.at + V((0.13, 0.12, 0.13)), 0.0022)
 for side, z, far in ((-1, 0.052, 0.012), (1, 0.060, 0.016), (-1, 0.014, 0.008), (1, 0.020, 0.020), (-1, -0.026, 0.020), (1, -0.022, 0.006)):
-    ribs.add(rope([(*belly(side * 0.072, -0.030, z + 0.016), 0.0085), (*belly(side * 0.050, 0.012, z + 0.010), 0.0090), (*belly(side * (0.030 + far) * 0.7, 0.020, z - 0.002), 0.0070),
+    ribs.add(rope([(*belly(side * 0.072, -0.030, z + 0.016), 0.0085), (*belly(side * 0.050, 0.012, z + 0.010), 0.0090),
+                   (*belly(side * (0.030 + far) * 0.7, 0.020, z - 0.002), 0.0070),
                    (*belly(side * far, 0.014, z - 0.016), 0.0088)], 0, 5))
 who.add(Piece("Ribs", loose(ribs.uneven(60, 0.002, 75)), who.teeth_mat, 300, "Skin", only=trunk, thin=True))
 strings = Clay(V((-0.30, -0.36, 0.12)), V((0.30, 0.30, 0.68)), 0.0034)
 for x0, x1, r in ((-0.018, -0.026, 0.0048), (0.026, 0.018, 0.0056)):
-    strings.add(rope([(*belly(x0, 0.002, 0.090), r * 2.2), (*belly(x0 * 0.9 + x1 * 0.1, 0.004, 0.045), r * 0.9), (*belly((x0 + x1) / 2, 0.006, -0.01), r * 0.7), (*belly(x1, 0.010, -0.086), r * 2.2)], 0, 5))
-for angle, high_, long in ((26, HEM - 0.01, 0.11), (76, HEM - 0.04, 0.17), (-31, HEM - 0.02, 0.09), (-62, HEM + 0.04, 0.15), (100, HEM + 0.02, 0.08), (128, HEM - 0.03, 0.13), (-125, HEM - 0.04, 0.16), (172, HEM - 0.02, 0.10)):
+    strings.add(rope([(*belly(x0, 0.002, 0.090), r * 2.2), (*belly(x0 * 0.9 + x1 * 0.1, 0.004, 0.045), r * 0.9),
+                      (*belly((x0 + x1) / 2, 0.006, -0.01), r * 0.7), (*belly(x1, 0.010, -0.086), r * 2.2)], 0, 5))
+for angle, high_, long in ((26, HEM - 0.01, 0.11), (76, HEM - 0.04, 0.17), (-31, HEM - 0.02, 0.09), (-62, HEM + 0.04, 0.15), (100, HEM + 0.02, 0.08),
+                           (128, HEM - 0.03, 0.13), (-125, HEM - 0.04, 0.16), (172, HEM - 0.02, 0.10)):
     p, way = worn(angle, high_, -0.004)
     strings.add(run([p, p + way * 0.006 - V((0, 0, long * 0.4)), p + way * 0.004 - V((0, 0, long))], 0.0052, 0.0125))
-who.add(Piece("Strings", loose(strings), slime, 420, "Skin", only=trunk, thin=True))
+who.add(Piece("Strings", loose(strings), slime, 340, "Skin", only=trunk, thin=True))
 
 # -------------------------------------------------------------- nose and peg
 
@@ -434,9 +544,10 @@ for s, r in ((-1, 0.022), (1, 0.019)):                                          
     nose.add(ball(tip + V((s * 0.041, 0.016, 0.002)), (r, r * 1.2, r)), 0.014)
     nose.cut(ball(tip + V((s * 0.020, -0.010, -0.045)), (0.0100, 0.0130, 0.015)), 0.006)
 line = [skin_point([nose], tip, tip + V((x, -1, z)), 0.0006, 0.2) for x, z in ((0.5, 1.1), (0.25, 0.6), (0.4, 0.2), (0.1, -0.2), (0.3, -0.6))]
-nose.add(rope(line, 0.0038, 3), 0.005).add(run([tip + V((-0.022, -0.012, -0.036)), tip + V((-0.023, -0.014, -0.070)), tip + V((-0.021, -0.013, -0.120))], 0.0060, 0.0135), 0.008)
+nose.add(rope(line, 0.0038, 3), 0.005).add(run([tip + V((-0.022, -0.012, -0.036)), tip + V((-0.023, -0.014, -0.070)), tip + V((-0.021, -0.013, -0.120))],
+                                               0.0060, 0.0135), 0.008)
 nose.warts(scatter(nose, 16, 3, lambda p: (p[:, 1] < tip.y) * 1.0, 0.016), (0.0035, 0.0085), 4).uneven(30, 0.004, 21)
-who.add(Piece("Nose", nose, bruise, 600, "Skin", {"flush": along([line], 0.008), "wet": lambda p: np.ones(len(p))}, bone="nose", thin=True))
+who.add(Piece("Nose", nose, bruise, 480, "Skin", {"flush": along([line], 0.008), "wet": lambda p: np.ones(len(p))}, bone="nose", thin=True))
 grip = V(own["nose"][2][:3])
 bones["nose"] = Bone(grip, tip, "face", 0.05)
 peg = Place(grip, (-0.80, -0.58, 0.14), (0, 0, 1), roll=84)                       # y runs along it, from the jaws to the handles
@@ -447,7 +558,8 @@ for s in (-1, 1):
     for y, r in ((-0.026, 0.0105), (0.017, 0.0075)):
         half.cut(limb(peg(gap(y) - s * 0.0030, y, -0.03), r, peg(gap(y) - s * 0.0030, y, 0.03), r), 0.002)
     wooden.merge(half)
-    wire.add(rope([peg(s * 0.012, 0.017, s * 0.0190), peg(s * 0.026, 0.006, s * 0.0190), peg(s * 0.0350, 0.013, s * 0.013), peg(s * 0.0355, 0.020, -s * 0.013)], 0.0034, 4))
+    wire.add(rope([peg(s * 0.012, 0.017, s * 0.0190), peg(s * 0.026, 0.006, s * 0.0190), peg(s * 0.0350, 0.013, s * 0.013),
+                   peg(s * 0.0355, 0.020, -s * 0.013)], 0.0034, 4))
 for i in range(4):
     wire.add(ring(peg(0, 0.020, -0.0150 + 0.0100 * i), peg.m @ V((0, 0, 1)), 0.0110, 0.0038, 16))
 who.add(Piece("Peg", loose(wooden), pale_wood, 360, bone="nose"), Piece("PegSpring", loose(wire), steel, 220, bone="nose", thin=True))
@@ -458,7 +570,8 @@ SKULL = at["crown"] - V((0, 0, who.top))
 rng = np.random.default_rng(4)
 swing = Matrix.Rotation(math.radians(-44), 3, "Z")                                 # the comb has slid round a little as well
 spikes = []
-for n, (angle, long, lean) in enumerate(((24, 0.20, -9), (43, 0.31, 8), (61, 0.41, -7), (79, 0.48, 6), (97, 0.45, -6), (115, 0.37, 8), (134, 0.28, -8), (154, 0.18, 8))):
+for n, (angle, long, lean) in enumerate(((24, 0.20, -9), (43, 0.31, 8), (61, 0.41, -7), (79, 0.48, 6), (97, 0.45, -6), (115, 0.37, 8), (134, 0.28, -8),
+                                         (154, 0.18, 8))):
     a, b = math.radians(angle), math.radians(lean)
     way = swing @ V((math.sin(b), -math.cos(a), math.sin(a))).normalized()
     root = skin_point([body], SKULL, SKULL + way, -0.02)
@@ -501,8 +614,10 @@ def risen(p):
     return out
 
 
-who.add(Piece("Mohawk", mohawk, raw, 1900, "Skin", {"stripes": lambda p: risen(p) * 2.2 + 0.22, "tips": lambda p: risen(p) * 3.0 - 1.15, "line": lambda p: along(combed, 0.0068)(p) * 0.9, "flush": lambda p: along(combed, 0.018)(p) * 0.6,
-                                                      "wet": lambda p: smoothstep(0.2, 0.7, risen(p))}, bone="body5", under=[(body, 0.012)]))
+who.add(Piece("Mohawk", mohawk, raw, 1700, "Skin", {"stripes": lambda p: risen(p) * 2.2 + 0.22, "tips": lambda p: risen(p) * 3.0 - 1.15,
+                                                    "line": lambda p: along(combed, 0.0068)(p) * 0.9, "flush": lambda p: along(combed, 0.018)(p) * 0.6,
+                                                      "wet": lambda p: smoothstep(0.2, 0.7, risen(p))}, bone="comb", under=[(body, 0.012)]))
+bones["comb"] = Bone(SKULL, SKULL + swing @ V((0, -0.05, 0.12)), "body5", 0.10)
 
 # ----------------------------------------------------------- headband and fan
 
@@ -513,7 +628,7 @@ up = even(body.distance(np.stack(np.broadcast_arrays(x, y, z), -1).reshape(-1, 3
 slant = lambda x, y, z: z - BAND - 0.16 * (x - SKULL.x) - 0.14 * (y - SKULL.y)     # sits crooked, and lower at the back
 band.d = (np.sqrt(np.maximum(np.abs(slant(x, y, z)) - 0.019, 0) ** 2 + np.maximum(np.abs(up - 0.006) - 0.003, 0) ** 2) - 0.0110).astype("f4")
 band.uneven(30, 0.005, 9)
-who.add(Piece("Headband", band, terry, 500, fine=band.copy().uneven(260, 0.0016, 11), bone="body5", masks={
+who.add(Piece("Headband", band, terry, 380, fine=band.copy().uneven(260, 0.0016, 11), bone="body5", masks={
     "thread": lambda p: 1 - smoothstep(0.0034, 0.0046, np.abs(np.abs(slant(*p.T)) - 0.0092))}))
 
 temple = V(who.skin(74, BAND + 0.02, 0.014))
@@ -532,26 +647,29 @@ for i in range(5):
     cage.add(rope([face(c * RIM, -0.010, s * RIM), face(c * 0.058, -0.030, s * 0.058), face(c * 0.01, -0.040, s * 0.01)], 0.0046, 4), 0.003)
 stalk = Clay(np.min([bent.min(0), temple], 0) - 0.04, np.max([bent.max(0), temple], 0) + 0.04, 0.0019)
 stalk.add(rope([(*p, 0.0115 if i % 2 else 0.0080) for i, p in enumerate(bent)], 0, 1)).add(ball(temple, 0.023), 0.004)
-who.add(Piece("Gooseneck", stalk, steel, 300, only=["gooseneck1", "gooseneck2"]),
-        Piece("FanCage", cage, plastic, 950, bone="gooseneck2", thin=True, masks={"thread": near((face(0, -0.092, 0), 0.026))}))
+who.add(Piece("Gooseneck", stalk, steel, 240, only=["gooseneck1", "gooseneck2"]),
+        Piece("FanCage", cage, plastic, 760, bone="gooseneck2", thin=True, masks={"thread": near((face(0, -0.092, 0), 0.026))}))
 prop = Clay(HUB - V((0.11,) * 3), HUB + V((0.11,) * 3), 0.0017)
 prop.add(limb(face(0, -0.020, 0), 0.016, face(0, 0.010, 0), 0.014))
 for i in range(4):
     a = i * 90 + 20
     c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
     prop.add(ball(face(c * 0.045 - s * 0.009, -0.002, s * 0.045 + c * 0.009), (0.036, 0.0056, 0.031), Place(HUB, blow, roll=-a).turned(24, 0, 0)), 0.006)
-who.add(Piece("Fan", prop, blades, 420, bone="fan", thin=True))
+who.add(Piece("Fan", prop, blades, 320, bone="fan", thin=True))
 spot, way = V(who.skin(114, BAND + 0.02, 0.020)), ahead(114)
 battery = Place(spot, way, roll=8)
 box = Clay(battery.at - V((0.08,) * 3), battery.at + V((0.08,) * 3), 0.0016)
-box.add(block(battery(0, 0.006, 0), (0.056, 0.032, 0.084), 0.007, battery.rot)).add(block(battery(0, 0.023, 0.020), (0.017, 0.012, 0.026), 0.003, battery.rot), 0.001)
-who.add(Piece("Battery", box, plastic, 180, fine=box.copy().carve([[battery(-0.028, 0.022, -0.012), battery(0.028, 0.022, -0.012)]], 0.0011, 0.003), bone="body5",
+box.add(block(battery(0, 0.006, 0), (0.056, 0.032, 0.084), 0.007, battery.rot)).add(block(battery(0, 0.023, 0.020), (0.017, 0.012, 0.026), 0.003, battery.rot),
+                                                                                    0.001)
+who.add(Piece("Battery", box, plastic, 180, fine=box.copy().carve([[battery(-0.028, 0.022, -0.012), battery(0.028, 0.022, -0.012)]], 0.0011, 0.003),
+              bone="body5",
               masks={"thread": near((battery(0, 0.028, 0.022), 0.022))}))
 cable = Clay(np.min([temple, battery.at], 0) - 0.07, np.max([temple, battery.at], 0) + 0.10, 0.0018)
 cable.add(rope([battery(0, 0.008, 0.036), battery(0.006, 0.016, 0.066), V(temple) + V((0.045, 0.045, 0.055)), V(bent[7]) + V((0.0, 0.0, 0.010))], 0.0038, 5))
 who.add(Piece("Cable", cable, rubber, 100, bone="body5"))
 bones["gooseneck1"] = Bone(temple, bent[14], "body5", 0.03, (0, 0, 1), soft=0.02)
 bones["gooseneck2"] = Bone(bent[14], face(0, -0.02, 0), "gooseneck1", 0.10, (0, 0, 1), soft=0.02)
+at["hub"], at["blow"] = HUB, blow
 bones["fan"] = Bone(HUB, HUB + blow * 0.04, "gooseneck2", 0.09)
 
 # ----------------------------------------------------- safety pin and icicle
@@ -559,9 +677,12 @@ bones["fan"] = Bone(HUB, HUB + blow * 0.04, "gooseneck2", 0.09)
 where = at["eye.R"].z - 0.02
 ear = Place(who.skin(-100, where, 0.0), ahead(-100))
 pin = Clay(ear.at - V((0.09, 0.09, 0.11)), ear.at + V((0.09, 0.09, 0.08)), 0.0016)
-pin.add(rope([ear(-0.014, -0.016, 0.018), ear(-0.012, 0.016, 0.026), ear(0.002, 0.034, 0.008), ear(0.008, 0.034, -0.022), ear(0.010, 0.018, -0.042), ear(0.008, -0.012, -0.038)], 0.0042, 6))
-ICICLE = [(*ear(0.005, 0.040, -0.016), 0.0045), (*ear(0.006, 0.042, -0.040), 0.0070), (*ear(0.005, 0.043, -0.060), 0.0190), (*ear(0.008, 0.043, -0.090), 0.0150),
-          (*ear(0.003, 0.044, -0.118), 0.0162), (*ear(0.006, 0.043, -0.152), 0.0100), (*ear(0.005, 0.044, -0.180), 0.0092), (*ear(0.006, 0.043, -0.222), 0.0022)]
+pin.add(rope([ear(-0.014, -0.016, 0.018), ear(-0.012, 0.016, 0.026), ear(0.002, 0.034, 0.008), ear(0.008, 0.034, -0.022), ear(0.010, 0.018, -0.042),
+              ear(0.008, -0.012, -0.038)], 0.0042, 6))
+ICICLE = [(*ear(0.005, 0.040, -0.016), 0.0045), (*ear(0.006, 0.042, -0.040), 0.0070), (*ear(0.005, 0.043, -0.060), 0.0190),
+          (*ear(0.008, 0.043, -0.090), 0.0150),
+          (*ear(0.003, 0.044, -0.118), 0.0162), (*ear(0.006, 0.043, -0.152), 0.0100), (*ear(0.005, 0.044, -0.180), 0.0092),
+          (*ear(0.006, 0.043, -0.222), 0.0022)]
 icicle = Clay(np.min([p[:3] for p in ICICLE], 0) - 0.03, np.max([p[:3] for p in ICICLE], 0) + 0.03, 0.0015)
 icicle.add(rope(ICICLE, 0, 6)).uneven(60, 0.0026, 51)
 who.add(Piece("EarPin", pin, steel, 140, bone="body5"), Piece("Icicle", icicle, ice, 220, "Skin", only=["earring1", "earring2"]))
@@ -570,7 +691,7 @@ bones.update(chain("earring", [ICICLE[0][:3], ICICLE[4][:3], ICICLE[7][:3]], "bo
 # ------------------------------------------------------------ jacket, badges
 
 painted = strokes(flake(0.098, 0.35), 0.0062)                                     # a snow crystal that somebody painted on the back
-who.add(Piece("Jacket", jacket, leather, 3000, only=trunk, fine=cracked(jacket), thin=True, masks={"thread": most(
+who.add(Piece("Jacket", jacket, leather, 2600, only=trunk, fine=cracked(jacket), thin=True, masks={"thread": most(
     stitches(SHAPE, 180), *[stitches(o, 0, 0.0115) for o in LAPELS], stitches(POCKET, 0, 0.009),
     lambda p: painted(((unroll(who, *p.T) + 4) % 360 - 180) * METRE, p[:, 2] - 0.64) * 1.0)}))
 spots = [worn(angle, TOP + h, -0.002, [jacket]) for angle, h in ((62, 0.078), (76, 0.060), (92, 0.045), (-64, 0.078), (-79, 0.058), (-95, 0.045))]
@@ -580,7 +701,8 @@ for p, way in spots:
 who.add(Piece("Studs", loose(studs), steel, 260, only=trunk, thin=True))
 
 badges = {}
-spots = [(key, *worn(angle, height, 0.003, [jacket]), r, roll) for key, angle, height, r, roll in (("suns", 42, 0.590, 0.038, 8), ("flake", 76, 0.585, 0.030, -14), ("drop", -50, 0.560, 0.034, -12))]
+spots = [(key, *worn(angle, height, 0.003, [jacket]), r, roll) for key, angle, height, r,
+         roll in (("suns", 42, 0.590, 0.038, 8), ("flake", 67, 0.548, 0.029, -14), ("drop", -50, 0.560, 0.034, -12))]
 tin = Clay(np.min([q[1] for q in spots], 0) - 0.06, np.max([q[1] for q in spots], 0) + 0.06, 0.0020)
 for key, on, out, r, roll in spots:
     spot = badges[key] = Place(on, out, roll=roll)
@@ -622,7 +744,7 @@ e = 0.012
 flat, deep = np.abs(down) - LONG + e, rho - outer + e
 pack.d = (np.sqrt(np.maximum(flat, 0) ** 2 + np.maximum(deep, 0) ** 2) + np.minimum(np.maximum(flat, deep), 0) - e).astype("f4")
 pack.cut(limb(cuff(0, -0.12, 0), INNER, cuff(0, 0.12, 0), INNER), 0.006).uneven(28, 0.004, 41).folds(42, 0.0016, 43)
-who.add(Piece("IcePack", pack, gel, 650, bone="arm1.R"))
+who.add(Piece("IcePack", pack, gel, 480, bone="arm1.R"))
 wrapped = pack.blank()
 for band_ in bands:
     ribbon = pack.blank()
@@ -633,22 +755,26 @@ for off, a in ((-0.027, 2.4), (0.026, 0.9)):                                    
     at_ = lambda r, turn_, y: cuff(math.cos(a + turn_) * r, off + y, math.sin(a + turn_) * r)
     for w in np.linspace(-0.011, 0.011, 7):
         wrapped.add(rope([at_(INNER + 0.030, 0.0, w), at_(INNER + 0.040, 0.30, w), at_(INNER + 0.062, 0.52, w + 0.004)], 0.0036, 3))
-who.add(Piece("PackTape", loose(wrapped.uneven(40, 0.001, 45)), tape, 400, bone="arm1.R", thin=True))
+who.add(Piece("PackTape", loose(wrapped.uneven(40, 0.001, 45)), tape, 280, bone="arm1.R", thin=True))
 
 # ------------------------------------- wax that has run over all of it again
 
 spill = Clay((-0.32, -0.38, HEM - 0.14), (0.32, 0.30, TOP + 0.13), 0.0042)
-for angle, high_, long, thick in ((88, TOP + 0.060, 0.30, 0.0150), (-84, TOP + 0.070, 0.20, 0.0135), (100, TOP - 0.20, 0.16, 0.0115), (-112, TOP - 0.03, 0.24, 0.0120), (150, TOP + 0.085, 0.30, 0.0135),
+for angle, high_, long, thick in ((88, TOP + 0.060, 0.30, 0.0150), (-84, TOP + 0.070, 0.20, 0.0135), (100, TOP - 0.20, 0.16, 0.0115),
+                                  (-112, TOP - 0.03, 0.24, 0.0120), (150, TOP + 0.085, 0.30, 0.0135),
                                   (-158, TOP + 0.085, 0.21, 0.0125), (176, TOP + 0.085, 0.13, 0.0100)):
     top, _ = worn(angle, high_, -0.012)
-    spill.add(run([top] + [worn(angle + 3 * math.sin(6 * t + angle), high_ - 0.01 - long * t, thick * 0.25)[0] for t in np.linspace(0.06, 1, 7)], thick, thick * 2.1), 0.012)
+    spill.add(run([top] + [worn(angle + 3 * math.sin(6 * t + angle), high_ - 0.01 - long * t, thick * 0.25)[0] for t in np.linspace(0.06, 1, 7)], thick,
+                  thick * 2.1), 0.012)
     spill.add(ball(top, (thick * 2.2, thick * 2.2, thick * 1.5)), 0.014)
 for angle, h in ((-28, HEM), (-56, HEM - 0.03), (36, HEM - 0.02), (84, HEM - 0.02), (168, HEM - 0.01), (-122, HEM - 0.01)):
     for side, long in ((-9, 0.055), (0, 0.095), (8, 0.070)):                      # the body takes hold of the hem, with fingers
-        spill.add(run([worn(angle + side * (0.7 + 0.5 * t), h - 0.05 + (long + 0.05) * t, 0.002 + 0.004 * t)[0] for t in np.linspace(0, 1, 6)], 0.0095, 0.0135), 0.010)
+        spill.add(run([worn(angle + side * (0.7 + 0.5 * t), h - 0.05 + (long + 0.05) * t, 0.002 + 0.004 * t)[0] for t in np.linspace(0, 1, 6)], 0.0095,
+                      0.0135), 0.010)
 spill.uneven(18, 0.005, 61)
-who.add(who.drip("Spill", loose(spill), 800, only=trunk, thin=True, under=[(body, 0.006), (jacket, 0.006)]))
+who.add(who.drip("Spill", loose(spill), 620, only=trunk, thin=True, under=[(body, 0.006), (jacket, 0.006)]))
 
 who.face = (tuple(who.on(0.02, -0.02) + V((0.02, 0.05, 0.00))), 0.92)
-who.finish("dribbling_wick", more_views={"chest": ((0.25, -1, 0.1), middle(0.60), 0.66), "pack": ((-1, -0.8, 0.2), V((-0.22, 0, 0.74)), 0.50),
+who.finish("dribbling_wick", card_moment=("idle", 6.5),
+           more_views={"chest": ((0.25, -1, 0.1), middle(0.60), 0.66), "pack": ((-1, -0.8, 0.2), V((-0.22, 0, 0.74)), 0.50),
                                         "behind": ((-0.4, 1, 0.15), middle(0.80), 1.00)})

@@ -5,14 +5,18 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "creature_toolkit"))
+import creature
 from fogglers import *
 
+if not kit.LOOK:
+    creature.ONLY = creature.ONLY or ["front", "face"]                           # the others take minutes, and rehearse shows them in seconds
 kit.reset()
 who = Foggler(path=[(0, 0.02, 0.80), (0.060, 0.100, 1.06), (0.098, 0.015, 1.38), (-0.078, -0.035, 1.74), (-0.036, 0.055, 2.06), (-0.004, -0.005, 2.265),
                     (0.008, -0.145, 2.33), (0.006, -0.285, 2.25)],
-              lids=(0.08, 0.25), brows=(0.30, 0.0), age=0.6, gape=0.48, blood=0.8, drool=0.0, seed=4, hands=((-0.365, -0.030, 0.450), (0.370, 0.010, 0.495)))
+              lids=(0.08, 0.25), brows=(0.30, 0.0), age=0.6, gape=0.48, drip=False, drool=0.0, seed=4, hands=((-0.365, -0.030, 0.450), (0.370, 0.010, 0.495)))
 body, skin, head, at = who.clays["body"], who.clays["skin"], who.clays["head"], who.at
 X = V((1, 0, 0))
+fine_head = next((p.__closure__[p.__code__.co_freevars.index("fine")].cell_contents for p in who.parts if "Head" in p.__code__.co_consts))
 
 # ------------------------------------------------------------------- colours
 
@@ -49,8 +53,8 @@ brass = fabric("Brass", "#c98f2c", light="#f3d083", dark="#6b4717", accent="#3f8
                rough=0.28, dab=60, weave=0, wear=0.3, metal=0.9, relief=0.0002, contrast=0.9)
 hair_mat = fabric("Hair", "#4a342c", light="#7d5a48", dark="#241713", rough=0.4, dab=70, weave=0, wear=0.15)
 card = printed("Card", "#f4eedf", rough=0.35, pale=0.12, wear=0.1, weave=0, relief=0.0002, band="#1f7f86", print=NAVY, photo="#ef6f3c", eyes="#fffdf5")
-tooth = flesh("Teeth", "#d3b65c", light="#eedd9a", dark="#6e4d1c", flush="#6b3f1c", rough=0.25, dab=90, pores=0.0001)
-slime = flesh("Slime", "#c3dba0", light="#f3ffd9", dark="#86a860", flush="#c3dba0", rough=0.06, dab=90, pores=0.0)
+tooth = flesh("Teeth", "#f0c834", light="#fff0a0", dark="#a8741c", flush="#7a4416", rough=0.20, dab=90, pores=0.0001)
+slime = flesh("Slime", "#b9d86a", light="#f0ffc0", dark="#7c9c34", flush="#b9d86a", rough=0.06, dab=90, pores=0.0)
 mole = flesh("Mole", "#8a3d2c", light="#c8735a", dark="#43201a", flush="#8a3d2c", rough=0.35, dab=80)
 vein = flesh("Veins", "#8a4f93", light="#c07fae", dark="#4b2a63", flush="#a8405c", rough=0.33, dab=60)
 cord = fabric("Cord", "#1f7f86", light="#63b8b4", rough=0.8, dab=80, weave=1600)
@@ -76,7 +80,7 @@ class Strip:
         self.length = run
 
     def _local(self, i, x, y, z):
-        a, d, s, n, length, run = self.parts[i]
+        a, d, s, n, length, _ = self.parts[i]
         x, y, z = x - a[0], y - a[1], z - a[2]
         w = x * d[0] + y * d[1] + z * d[2]
         t = np.clip(w / length, 0, 1)
@@ -149,15 +153,131 @@ def degrees_of(right, out, up):
     return [math.degrees(a) for a in Matrix((right, -out, up)).transposed().to_euler("XYZ")]
 
 
-# --------------------------------------------------------- above the fog
+TOP = who.collar - 0.040                                                         # where the collar and the knot sit
 
-TOP = who.collar - 0.040
+# ------------------------------------------------- what thirty years of fog do
+
+
+def taper(lines, soft=0.5):
+    """Mask for lines of points (x, y, z, half the width there)."""
+    parts = [(np.array(a, "f4"), np.array(b, "f4")) for line in lines for a, b in zip(line, line[1:])]
+
+    def fn(p):
+        out = np.zeros(len(p), "f4")
+        for a, b in parts:
+            ab = b[:3] - a[:3]
+            t = np.clip((p - a[:3]) @ ab / max(float(ab @ ab), 1e-12), 0, 1)
+            far = np.linalg.norm(p - a[:3] - t[:, None] * ab, axis=1)
+            out = np.maximum(out, (1 + soft - far / (a[3] + (b[3] - a[3]) * t)) / soft)
+        return np.clip(out, 0, 1)
+    return fn
+
+
+def make_sore():
+    """Bags under his eyes that one could carry home, boils on the neck, and a vein that has no room next to the tie. All of it is skin."""
+    bags, boils, veins, creases = [], [], [], []
+    for side, s in ((".R", -1), (".L", 1)):
+        c, r = who.eyes[side]
+        for drop, wide, deep, high, lean in ((0.99, 0.66, 0.42, 0.235, 7), (1.24, 0.46, 0.33, 0.150, 12)):
+            bags.append((c + V((s * 0.06 * r, -0.36 * r, -drop * r)), (wide * r, deep * r, high * r), (0, s * lean, 0)))
+        for low, half in ((0.93, 0.46), (1.06, 0.40)):
+            creases.append(onto(head, [c + V((x * r, -r, (-low + 0.22 * x * x) * r)) for x in np.linspace(-half, half, 9)],
+                                lambda p: (p[0], who.FACE.y, p[2])))
+    for clay in (head, fine_head):
+        for bag in bags:
+            clay.add(ball(*bag), 0.009)
+    fine_head.carve(creases, 0.0013, 0.006)
+    for t, angle, r in ((0.395, 58, 0.0290), (0.432, 90, 0.0135), (0.640, 68, 0.0215), (0.535, -62, 0.0230)):
+        out = who.neck_side(t, angle)
+        boils.append((V(who.round_neck(t, angle, 0.002)), out, r))
+        for clay in (skin, who.detail):
+            clay.add(ball(boils[-1][0], r), 0.014).add(ball(boils[-1][0] + out * r * 0.78, r * 0.54), 0.004)
+    for start, stop, angle, thick, turn_ in ((0.90, 0.455, 52, 0.0078, 0.0), (0.80, 0.560, -66, 0.0070, 1.3)):
+        line = [(*who.round_neck(t, angle + 11 * math.sin(t * 47 + turn_) + 5 * math.sin(t * 103), 0.0015), thick * k)
+                for t, k in zip(np.linspace(start, stop, 26), np.interp(np.linspace(0, 1, 26), (0, 0.3, 0.6, 1), (0.8, 1.0, 0.85, 0.35)))]
+        fork = [(*who.round_neck(t, angle + 11 * math.sin(start * 47 + turn_) + (start - 0.24 - t) * 330, 0.0010), thick * 0.5)
+                for t in np.linspace(start - 0.24, start - 0.31, 5)]
+        veins += [line, [line[14], *fork[1:]]]
+    for clay in (skin, who.detail):
+        for line in veins:
+            clay.add(rope(line, 0, 1), 0.006)
+    return bags, boils, veins, creases
+
+
+bags, boils, choked, creases = make_sore()
+
+
+def painted_skins(plain=who.skins):
+    """The skin of the species with my bags, boils and veins in their colours."""
+    def bag(p):
+        out = np.zeros(len(p), "f4")
+        for middle, radii, _ in bags:
+            q = (p - np.array(middle)) / radii
+            out = np.maximum(out, smoothstep(1.25, 0.90, np.linalg.norm(q, axis=1)) * (0.45 + 0.35 * smoothstep(0.1, -0.8, q[:, 2])))
+        return out
+    sore, tips = near(*[(p, r * 2.5) for p, _, r in boils]), near(*[(p + out * r * 1.25, r * 0.80) for p, out, r in boils])
+    masks = {"Head": {"stripes": bag, "line": lambda p: along(creases, 0.0045)(p) * 0.6, "wet": lambda p: bag(p) * 1.2},
+             "Body": {"stripes": lambda p: taper([[(*q[:3], q[3] * 1.15) for q in line] for line in choked])(p) * 0.8,
+                      "flush": lambda p: sore(p) * 0.95, "line": lambda p: 0 * p[:, 0], "belly": lambda p: tips(p) * 1.5, "wet": sore}}
+    pieces = plain()
+    for piece in pieces:
+        for key, fn in masks.get(piece.name, {}).items():
+            layer = piece.high.data.attributes[key].data
+            was = np.empty(len(layer), "f4")
+            layer.foreach_get("value", was)
+            ripe = np.clip(tips(piece._points) * 2, 0, 1) if key in ("stripes", "flush", "line") else 0              # the heads of the boils stay pale
+            piece._write(key, np.clip(np.maximum(was, fn(piece._points)), 0, 1) * (1 - ripe))
+    return pieces
+
+
+who.skins = painted_skins
+
+
+def make_bloodshot():
+    """New colours for his eyes: yellow where they should be white, sore at the rims, and veins that one can count."""
+    s = Shader("SoreEye")
+    c = s.mix(rgb("#f0e2b4"), rgb("#e2604f"), s.mask("sore"))
+    c = s.mix(c, rgb("#ab0f1c"), s.mask("veins") * 0.95)
+    inner = s.mix(rgb("#3f9a95"), rgb(shift("#3f9a95", 0.55)), s.mask("inner") * (s.noise(160, 2, 0.6) * 0.8 + 0.4))
+    c = s.mix(c, s.mix(inner, rgb(shift("#3f9a95", -0.6)), s.mask("rim")), s.mask("iris"))
+    mat = s.done(s.mix(c, rgb("#0b0909"), s.mask("pupil")), rough=0.08)
+    for side, seed in ((".R", 3), (".L", 8)):
+        piece, rng = next(p for p in who.pieces if p.name == "Eye" + side), np.random.default_rng(seed)
+        c, r = who.eyes[side]
+        way = (who.bones["eye" + side].tail - who.bones["eye" + side].head).normalized()
+        right = way.cross(V((0, 0, 1))).normalized()
+        up = right.cross(way)
+        spot = lambda far, turn: c + (way * math.cos(far) + (right * math.cos(turn) + up * math.sin(turn)) * math.sin(far)) * r
+        lines = []
+        for turn_ in (-0.95, -0.55, -0.22, 0.10, 0.42, math.pi + 0.95, math.pi + 0.60, math.pi + 0.25, math.pi - 0.08, math.pi - 0.40, -1.5, -1.9):
+            turn_, stop, line = turn_ + rng.normal(0, 0.06), math.radians(rng.uniform(25, 40)), []
+            for i, far in enumerate(np.linspace(math.radians(98), stop, 13)):
+                turn_ += rng.normal(0, 0.075)
+                line.append((*spot(far, turn_), 0.0030 - 0.0020 * i / 12))
+                if i in (3, 6, 8):
+                    drift, twig = rng.choice((-1, 1)) * rng.uniform(0.05, 0.10), [line[-1]]
+                    for k in range(1, 5):
+                        twig.append((*spot(far - 0.085 * k, turn_ + drift * k + rng.normal(0, 0.02)), line[-1][3] * (0.85 - 0.15 * k)))
+                    lines.append(twig)
+            lines.append(line)
+        angle = lambda p: np.degrees(np.arccos(np.clip((p - np.array(c)) @ np.array(way) / r, -1, 1)))
+        veins = taper(lines)(piece._points)
+        halo = taper([[(*q[:3], q[3] * 3.2) for q in line] for line in lines], 0.9)(piece._points)
+        piece._write("veins", veins)
+        piece._write("sore", np.clip(smoothstep(34, 78, angle(piece._points)) * 0.75 + halo * 0.28, 0, 1))
+        piece.high.data.materials.clear()
+        piece.high.data.materials.append(mat)
+
+
+make_bloodshot()
+
+# --------------------------------------------------------- above the fog
 
 
 def make_tie():
     line = []
     for t in np.linspace(TOP - 0.02, 0.06, 70):
-        p, way, front, _ = frame(t)
+        p, _, front, _ = frame(t)
         line.append(skin_point(skin, p, p + front, 0.0065, 0.20))
     foot, low = V(line[-1]), at["belly"].z + 0.05
     line += [skin_point(skin, (0, 0.02, z), (0.030 * k, -1, z - 0.05), 0.0070) for k, z in zip(np.linspace(0.1, 1, 12), np.linspace(foot.z - 0.02, low, 12))]
@@ -192,17 +312,35 @@ def make_tie():
         spots = ((0.60, 0.012, 0.022), (0.635, -0.010, 0.012), (0.80, -0.020, 0.030), (0.845, 0.014, 0.016), (0.24, 0.006, 0.015), (0.93, 0.020, 0.020))
         rough = noise(*p.T, 70, 3) * 0.009 + noise(*p.T, 190, 4) * 0.004 - 0.004
         return 0.5 + (np.max([r - np.hypot(s - k * strip.length, u - v) for k, v, r in spots], 0) + rough) * 120
-    tie = Piece("Tie", clay, tie_cloth, 1300, masks={"print": stripes, "stain": soup}, only=[f"tie{i}" for i in range(1, 9)], thin=True)
-    joints = [line[round(k)] for k in np.linspace(0, count - 1, 9)]
-    return tie, chain("tie", joints, "neck8", 0.06), line
+    run = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))))
+    way_to = lambda z: float(np.interp(z, line[::-1, 2], run[::-1]))                # how far along the tie this height is
+    foot = float(who.line[0][2])
+    joints = [way_to(z) for z in (foot - 0.045, foot - 0.120, foot - 0.175)] + [float(run[-1])]
+
+    def held(p):
+        """Above, the tie goes with the neck like the skin below it. Only the end that hangs over the belly has bones of its own."""
+        s = strip.where(p)[0]
+        a, b, c = (smoothstep(j - 0.030, j + 0.030, s) for j in joints[:3])
+        out = {name: w * (1 - a) for name, w in who._hold(p).items()}
+        out.update(tie1=a - b, tie2=b - c, tie3=c)
+        return out
+    tie = Piece("Tie", clay, tie_cloth, 1200, masks={"print": stripes, "stain": soup}, weights=held, thin=True)
+    spots = [V([float(np.interp(j, run, line[:, n])) for n in range(3)]) for j in joints]
+    return tie, chain("tie", spots, "belly", 0.06), line, held
 
 
-tie, tie_bones, tie_line = make_tie()
+def on_neck(p):
+    """Which bones of the neck are below these points, however far off the skin they stand."""
+    s = who.along_neck(p)[0]
+    return {name: w for name, w in who._hold(np.stack([np.interp(s, who.s, who.line[:, n]) for n in range(3)], 1).astype("f4")).items() if "neck" in name}
+
+
+tie, tie_bones, tie_line, held = make_tie()
 
 
 def make_collar():
     """Stiff, a size too large, yellow inside, and there is no shirt to go with it."""
-    p, way, front, side = frame(TOP)
+    p, way, _, _ = frame(TOP)
     clay = Clay(p - V((0.25,) * 3), p + V((0.25,) * 3), 0.0029)
     edge = []
     for a in np.linspace(12, 348, 220):
@@ -219,7 +357,7 @@ def make_collar():
     clay.uneven(9, 0.006, 3)
     fine = clay.copy().carve([edge], 0.0013, 0.004)
     inside = lambda p: 0.5 + (0.0175 - who.clays["neck"].distance(p)) * 120
-    return Piece("Collar", clay, linen, 640, fine=fine, masks={"yellow": inside}, only=["neck7", "neck8", "head"], thin=True), V(who.round_neck(TOP, 0, 0.0))
+    return Piece("Collar", clay, linen, 600, fine=fine, masks={"yellow": inside}, weights=on_neck, thin=True), V(who.round_neck(TOP, 0, 0.0))
 
 
 collar, knot_at = make_collar()
@@ -243,7 +381,7 @@ def make_knot():
         q = p_ - np.array(k)
         phase = (q @ np.array(side) * 0.9 - q @ np.array(way) * 0.55) / 0.060
         return 0.5 - (np.abs((phase % 1) - 0.5) - 0.22) * 12
-    return Piece("Knot", clay, tie_cloth, 340, masks={"print": stripes}, fine=fine, only=["neck7", "neck8", "head"])
+    return Piece("Knot", clay, tie_cloth, 320, masks={"print": stripes}, fine=fine, weights=on_neck)
 
 
 knot = make_knot()
@@ -280,7 +418,7 @@ def make_glasses():
                               (ear.y - 0.004, ear.z + 0.022),
                               (ear.y + 0.022, ear.z + 0.010), (ear.y + 0.032, ear.z - 0.018))]]
         clay.add(rope([start, *rest_on(soften(evenly(arm_line, 0.008), 5)[1:], [bulk], 0.0045)], 0.0036, 1), 0.002)
-    return Piece("Glasses", clay, brass, 640, bone="glasses", thin=True)
+    return Piece("Glasses", clay, brass, 560, bone="glasses", thin=True)
 
 
 glasses = make_glasses()
@@ -301,8 +439,17 @@ def make_hair():
         line = curve([(*p, r) for p, r in zip(line, radii)], 7)
         clay = Clay(line[:, :3].min(0) - 0.02, line[:, :3].max(0) + 0.02, 0.0021)
         clay.add(rope([tuple(p) for p in line], 0, 1), 0.002).add(ball(line[0][:3], (0.012, 0.012, 0.010)), 0.006)
-        pieces.append(Piece(f"Hair{k}", clay, hair_mat, 110, only=["head", f"hair{k}"]))
-        bones[f"hair{k}"] = Bone(line[len(line) * 5 // 9][:3], line[-1][:3], "head", 0.03, (0, -1, 0), soft=0.03)
+        last = len(line) * 5 // 9 if k == 3 else -1
+        bones[f"hair{k}"] = Bone(line[0][:3], line[last][:3], "head", 0.03, (0, -1, 0))                        # the whole hair, to lift it like a hat
+        if k < 3:
+            pieces.append(Piece(f"Hair{k}", clay, hair_mat, 110, bone=f"hair{k}"))
+            continue
+        bones["lock"] = Bone(line[last][:3], line[-1][:3], "hair3", 0.03, (0, -1, 0))
+
+        def springs(p, line=line):
+            a = smoothstep(0.48, 0.64, np.linalg.norm(p[:, None] - line[None, :, :3], axis=2).argmin(1) / (len(line) - 1))
+            return {"hair3": 1 - a, "lock": a}
+        pieces.append(Piece(f"Hair{k}", clay, hair_mat, 110, weights=springs))
     return pieces, bones
 
 
@@ -347,7 +494,7 @@ def make_badge():
         string.add(rope(rest_on(soften(evenly([*line, clip_at], 0.012), 4), [skin], 0.0035), 0.0050, 1), 0.001)
     clip = Clay(clip_at - V((0.03,) * 3), clip_at + V((0.03,) * 3), 0.0013)
     clip.add(ring(clip_at - up * 0.006, right, 0.010, 0.0026, 16)).add(ball(clip_at + up * 0.006, 0.0068), 0.002)
-    return [badge, Piece("String", string, cord, 320, only=["neck1", "hips", "belly"]), Piece("Clip", clip, brass, 90, bone="badge")], \
+    return [badge, Piece("String", string, cord, 280, weights=who._hold), Piece("Clip", clip, brass, 90, bone="badge")], \
         {"badge": Bone(clip_at, spot - up * high / 2, "belly", 0.05, (0, -1, 0))}
 
 
@@ -462,7 +609,6 @@ def make_slipper():
     base = V((heel.x, heel.y, who.lift)) + ahead * 0.075
     at_ = lambda x, y, z: base + beside * x - ahead * y + V((0, 0, z))               # as if the foot pointed straight ahead
     spin = (0, 0, math.degrees(math.atan2(beside.y, beside.x)))
-    tilted = lambda x, z=0: (x, 0, spin[2] + z)
     clay = Clay(base + V((-0.22, -0.28, -0.004)), base + V((0.24, 0.27, 0.42)), 0.0034)
     clay.add(ball(at_(0, -0.105, 0.070), (0.108, 0.128, 0.094), spin)).add(ball(at_(0, 0.060, 0.045), (0.090, 0.130, 0.060), spin), 0.07)
     clay.add(ball(at_(0, -0.080, 0.020), (0.114, 0.152, 0.032), spin), 0.02).add(ball(at_(0, 0.080, 0.020), (0.094, 0.122, 0.030), spin), 0.02)
@@ -538,13 +684,7 @@ def make_slipper():
 
 slipper, slipper_bones = make_slipper()
 
-# ------------------------------------------------- what thirty years of fog do
-
-
-def loose(clay):
-    """Keeps all parts of a clay, also those that do not touch each other."""
-    clay.mesh = lambda name, smooth=0: sculpt.Clay.mesh(clay, name, smooth, biggest=False)
-    return clay
+# ------------------------------------------------------ what grows and drips
 
 
 def bristles(name, roots, size, voxel, faces, seed, **more):
@@ -560,54 +700,94 @@ def bristles(name, roots, size, voxel, faces, seed, **more):
     clay = Clay(ends.min(0) - 0.012, ends.max(0) + 0.012, voxel)
     for line in lines:
         clay.add(rope(line, 0, 4))
-    return Piece(name, loose(clay), hair_mat, faces, thin=True, **more)
+    return Piece(name, clay, hair_mat, faces, thin=True, **more)
 
 
-def make_ugly():
+def make_face():
+    """Teeth, a wart, a nose that runs, a bubble in it, and drool."""
     F, out = who.FACE, []
     edge = lambda x: -0.124 - 9 * x * x - 0.07 * x                                 # the line of his mouth, as in fogglers.py
-    uppers, lower = Clay(F + V((-0.05, -0.16, -0.18)), F + V((0.06, -0.05, -0.09)), 0.0013), Clay(F + V((-0.05, -0.16, -0.19)), F + V((0.06, -0.05, -0.10)),
-                                                            0.0013)
-    for x, long, wide, lean in ((-0.017, 0.016, 0.0062, -0.003), (0.009, 0.030, 0.0078, 0.004)):
-        uppers.add(limb(F + V((x, -0.104, edge(x) + 0.006)), wide, F + V((x + lean, -0.114, edge(x) + 0.006 - long)), wide * 0.72), 0.002)
-    lower.add(limb(F + V((0.030, -0.088, edge(0.03) - 0.022)), 0.0064, F + V((0.036, -0.106, edge(0.03) - 0.002)), 0.0042), 0.002)
-    roots = lambda p: smoothstep(-0.006, 0.006, p[:, 2] - F.z + 0.124)
-    out += [Piece("Teeth", loose(uppers), tooth, 110, "Skin", {"flush": roots}, bone="head"),
-            Piece("LowerTooth", lower, tooth, 50, "Skin", {"flush": lambda p: 1 - roots(p + np.array((0, 0, 0.014)))}, bone="jaw")]
-    corner = V(skin_point(head, F + V((0.02, 0, -0.160)), F + V((0.046, -0.14, -0.163)), 0.001))
-    drool = [(*(corner + V(d)), r) for d, r in (((-0.004, 0, 0.012), 0.0040), ((0, -0.002, -0.006), 0.0036), ((0.002, -0.004, -0.045), 0.0021),
-                                                ((0.001, -0.004, -0.090), 0.0020),
-                                                ((0.002, -0.005, -0.122), 0.0044), ((0.002, -0.005, -0.134), 0.0070))]
-    spit = Clay(corner - V((0.02, 0.02, 0.15)), corner + V((0.02, 0.02, 0.03)), 0.0012)
-    out.append(Piece("Drool", spit.add(rope(drool, 0, 5), 0.002), slime, 90, "Eye", bone="jaw"))
-    wart_at = V(skin_point(head, F + V((0, 0, -0.105)), F + V((-0.085, -0.11, -0.108))))
+    uppers, lower = Clay(F + V((-0.06, -0.17, -0.20)), F + V((0.07, -0.05, -0.08)), 0.0013), Clay(F + V((-0.06, -0.17, -0.20)), F + V((0.07, -0.05, -0.08)),
+                                                                                                0.0013)
+    for x, long, wide, lean in ((-0.018, 0.021, 0.0084, -0.004), (0.009, 0.038, 0.0112, 0.006), (0.030, 0.014, 0.0066, 0.002)):
+        uppers.add(limb(F + V((x, -0.104, edge(x) + 0.008)), wide, F + V((x + lean, -0.118, edge(x) + 0.008 - long)), wide * 0.72), 0.001)
+    for x, high, wide, lean in ((-0.032, 0.020, 0.0068, -0.004), (0.033, 0.030, 0.0080, 0.007)):
+        lower.add(limb(F + V((x, -0.086, edge(x) - 0.024)), wide, F + V((x + lean, -0.112, edge(x) - 0.024 + high)), wide * 0.66), 0.001)
+    roots = lambda p: smoothstep(-0.004, 0.006, p[:, 2] - F.z + 0.126)
+    out += [Piece("Teeth", uppers, tooth, 130, "Skin", {"flush": roots}, bone="head"),
+            Piece("LowerTeeth", lower, tooth, 90, "Skin", {"flush": lambda p: smoothstep(-0.144, -0.156, p[:, 2] - F.z)}, bone="jaw")]
+
+    on_head = lambda x, y, z, lift=0.0: V(skin_point(head, F + V((0, 0.01, z)), F + V((x, y, z)), lift))
+    bones = {}
+
+    def hanging(name, stuck, free, bone, faces):
+        """A run of slime that sticks to the skin at first and then hangs free from two bones of its own."""
+        last = V(stuck[-1][:3])
+        line = [*stuck, *[(*(last + V(q[:3])), q[3]) for q in free]]
+        clay = Clay(np.min([q[:3] for q in line], 0) - 0.014, np.max([q[:3] for q in line], 0) + 0.014, 0.0012)
+        clay.add(rope(line, 0, 6)).add(ball(V(line[-1][:3]) - V((0, 0, line[-1][3] * 0.5)), (line[-1][3] * 1.15, line[-1][3] * 1.15, line[-1][3] * 1.45)),
+                                       0.004)
+        middle, end = last.lerp(V(line[-1][:3]), 0.45), V(line[-1][:3])
+        bones.update(chain(name, [last, middle, end], bone, 0.03))
+
+        def held_(p):
+            a, b = smoothstep(last.z + 0.006, last.z - 0.010, p[:, 2]), smoothstep(middle.z + 0.012, middle.z - 0.012, p[:, 2])
+            return {bone: 1 - a, name + "1": a * (1 - b), name + "2": a * b}
+        out.append(Piece(name.capitalize(), clay, slime, faces, "Eye", weights=held_, thin=True))
+    hanging("snot", [(*on_head(x, -0.2, z, lift), r) for x, z, lift, r in ((-0.0115, -0.0850, -0.003, 0.0050), (-0.0155, -0.0950, 0.001, 0.0056),
+                                                                          (-0.0200, -0.1060, 0.002, 0.0066), (-0.0225, -0.1160, 0.002, 0.0070))],
+            [(0.000, -0.003, -0.016, 0.0052), (0.001, -0.002, -0.034, 0.0036), (0.000, -0.001, -0.052, 0.0040), (0.000, 0.0, -0.064, 0.0074)], "head", 130)
+    hanging("drool", [(*(F + V((0.036, -0.094, edge(0.036) + 0.002))), 0.0050), (*on_head(0.0420, -0.16, edge(0.040) - 0.012, 0.001), 0.0058),
+                      (*on_head(0.0400, -0.15, -0.172, 0.001), 0.0052)],
+            [(0.002, -0.004, -0.022, 0.0036), (0.001, -0.005, -0.060, 0.0026), (0.002, -0.005, -0.098, 0.0026), (0.002, -0.005, -0.122, 0.0052),
+             (0.002, -0.005, -0.136, 0.0082)], "jaw", 150)
+    nostril = on_head(0.0215, -0.2, -0.0870)
+    bubble = Clay(nostril - V((0.045,) * 3), nostril + V((0.045,) * 3), 0.0013)
+    bubble.add(ball(nostril + V((0.006, -0.0160, -0.002)), (0.0195, 0.0190, 0.0200))).add(limb(nostril + V((0, 0.006, 0.002)), 0.0060, nostril, 0.0068), 0.004)
+    film = flesh("Bubble", "#d5ec9a", light="#ffffff", dark="#9dbd58", flush="#d5ec9a", rough=0.04, dab=70, pores=0.0)
+    out.append(Piece("Bubble", bubble, film, 90, "Eye", bone="bubble"))
+    bones["bubble"] = Bone(nostril, nostril + V((0.006, -0.0160, -0.002)) * 2, "head", 0.02)
+
+    wart_at = on_head(0.088, -0.115, -0.103)
     away = outward(head, wart_at, 0.012)
-    wart = Clay(wart_at - V((0.025,) * 3), wart_at + V((0.025,) * 3), 0.0014)
-    wart.add(ball(wart_at, 0.0115)).add(ball(wart_at + away * 0.007 + V((0.003, 0, 0.003)), 0.0070), 0.003).add(ball(wart_at + V((-0.008, 0, 0.007)), 0.0055),
-                                                            0.003)
+    wart = Clay(wart_at - V((0.035,) * 3), wart_at + V((0.035,) * 3), 0.0014)
+    wart.add(ball(wart_at, 0.0140)).add(ball(wart_at + away * 0.009 + V((0.003, 0, 0.004)), 0.0085), 0.003)
+    wart.add(ball(wart_at + V((0.010, 0.002, 0.009)), 0.0070), 0.003).add(ball(wart_at + V((-0.004, -0.002, -0.012)), 0.0060), 0.003)
     out.append(Piece("Wart", wart, mole, 90, "Skin", bone="head"))
-    rng, hairs = np.random.default_rng(3), [(wart_at + away * 0.011, away + V((0.3 * k, 0, 0.3))) for k in (-1, 0, 1)]
+    rng, hairs = np.random.default_rng(3), [(wart_at + away * 0.014, away + V((0.35 * k, 0, 0.35 - 0.3 * abs(k)))) for k in (-1, 0, 1)]
     for side, s in ((".R", -1), (".L", 1)):
         for _ in range(7):
             hairs.append((V(at["ear" + side]) + V((0, *rng.normal(0, 0.007, 2))), V((s, *rng.normal(-0.1, 0.5, 2)))))
-    out.append(bristles("EarHair", hairs, (0.024, 0.052, 0.0020), 0.0014, 200, 5, bone="head"))
-    curls, rng = [], np.random.default_rng(12)                                     # and round his navel, each with a will of its own
-    for k in range(8):
-        a, far = math.tau * (k + rng.uniform(-0.3, 0.3)) / 8, rng.uniform(0.036, 0.062)
-        q = V((0.012 + math.cos(a) * far * 1.25, 0, V(at["belly"]).z - 0.016 + math.sin(a) * far))
-        q = V(skin_point(skin, (q.x * 0.4, 0, q.z), (q.x, -1, q.z)))
-        off = outward(skin, q, 0.012)
-        by = (V((math.cos(a + 1.1), 0, math.sin(a + 1.1) - 0.5)) - off * V((math.cos(a + 1.1), 0, math.sin(a + 1.1) - 0.5)).dot(off)).normalized()
-        size = rng.uniform(0.8, 1.35)
-        curls.append([(*(q + (off * up_ + by * away_) * size), r) for up_, away_, r in
-                      ((-0.004, 0, 0.0029), (0.012, 0.001, 0.0027), (0.023, 0.009, 0.0024), (0.021, 0.020, 0.0021), (0.011, 0.023, 0.0018),
-                       (0.009, 0.015, 0.0012))])
-    pts = np.array([q[:3] for line in curls for q in line])
-    fuzz = Clay(pts.min(0) - 0.01, pts.max(0) + 0.01, 0.0015)
-    for line in curls:
-        fuzz.add(rope(line, 0, 4))
-    out.append(Piece("BellyHair", loose(fuzz), hair_mat, 260, only=["belly", "hips"], thin=True))
+    out.append(bristles("EarHair", hairs, (0.026, 0.054, 0.0022), 0.0014, 190, 5, bone="head"))
+    return out, bones
 
+
+def drops(name, spots, clay_, faces, **more):
+    """Sweat. spots: (point on the skin, radius). Each drop has run a little way already."""
+    pts = np.array([tuple(p) for p, _ in spots])
+    clay = Clay(pts.min(0) - 0.045, pts.max(0) + 0.045, 0.0016)
+    for p, r in spots:
+        out = outward(clay_, p, 0.008)
+        up = (V((0, 0, 1)) - out * out.z).normalized()
+        clay.add(limb(V(p) + out * r * 0.25, r, V(skin_point(clay_, V(p) - out * 0.05, V(p) + up * r * 3.4, r * 0.05)), r * 0.28), 0.001)
+    return Piece(name, clay, who.water, faces, "Eye", thin=True, **more)
+
+
+def make_sweat():
+    F = who.FACE
+    brow = [((x, y, z), r) for x, y, z, r in ((-0.118, -0.10, 0.150, 0.0092), (-0.050, -0.10, 0.205, 0.0079), (0.020, -0.12, 0.120, 0.0100),
+                                              (0.072, -0.12, 0.190, 0.0084),
+                                              (0.150, -0.10, 0.120, 0.0102), (0.190, -0.02, 0.040, 0.0087), (-0.185, -0.02, 0.050, 0.0084),
+                                              (0.165, 0.03, -0.045, 0.0077))]
+    brow = [(V(skin_point(head, F + V((0, 0.045, 0.02)), F + V((0, 0.045, 0.02)) + V(way) * 3, 0.0)), r) for way, r in brow]
+    neck = [(V(who.round_neck(t, a, 0.0)), r) for t, a,
+            r in ((0.665, 48, 0.0092), (0.585, 98, 0.0082), (0.520, 50, 0.0100), (0.470, -52, 0.0090), (0.340, 84, 0.0092),
+                                                              (0.300, 44, 0.0082), (0.610, -48, 0.0084))]
+    return [drops("Sweat", brow, head, 130, bone="head"), drops("NeckSweat", neck, skin, 110, weights=on_neck)]
+
+
+def make_ugly():
+    out = make_sweat()
     foot, leg = who.bones["foot.R"], who.clays["leg.R"]
     ahead = V((foot.tail.x - foot.head.x, foot.tail.y - foot.head.y, 0)).normalized()
     beside = V((-ahead.y, ahead.x, 0))
@@ -624,7 +804,7 @@ def make_ugly():
                       0.002).add(limb(a.lerp(b, 0.6) + up * 0.002, 0.0044, b - up * 0.006, 0.0040), 0.002)
     dirt = lambda p: smoothstep(0.018, 0.034, np.max([(p - np.array(t)) @ np.array(ahead) * (np.linalg.norm(p - np.array(t), axis=1) < 0.055) for t in toes],
                                                      0)) * 0.9
-    out.append(Piece("Toenails", loose(nails), tooth, 180, "Skin", {"flush": dirt}, bone="foot.R", thin=True))
+    out.append(Piece("Toenails", nails, tooth, 150, "Skin", {"flush": dirt}, bone="foot.R", thin=True))
 
     for side, s, seed in ((".R", -1, 1), (".L", 1, 2)):                               # knots in the veins of his shins
         knee, ankle, rng = V(who.bones["shin" + side].head), V(who.bones["shin" + side].tail), np.random.default_rng(seed)
@@ -640,7 +820,7 @@ def make_ugly():
         for line in lines:
             net.add(rope(line, 0, 4), 0.004)
         net.add(rope([lines[0][5], lines[1][4]], 0, 3), 0.004).add(rope([lines[1][5], lines[2][4]], 0, 3), 0.004)
-        out.append(Piece("Veins" + side, loose(net), vein, 200, "Skin", only=["thigh" + side, "shin" + side, "foot" + side], thin=True))
+        out.append(Piece("Veins" + side, net, vein, 200, "Skin", only=["thigh" + side, "shin" + side, "foot" + side], thin=True))
     return out
 
 
@@ -661,17 +841,24 @@ def make_worm():
     beads = Clay(tip - V((0.02,) * 3), tip + V((0.02,) * 3), 0.0009)
     for s, r in ((-1, 0.0034), (1, 0.0027)):
         beads.add(ball(tip + out * 0.0072 + V((s * 0.0045, 0, 0.0040)), r))
-    bone = Bone(line[-16][:3], line[-1][:3], "tie6", 0.02, (0, 0, 1), soft=0.012)
+    bone = Bone(line[-16][:3], line[-1][:3], "tie1", 0.02, (0, 0, 1), soft=0.012)
+    rises = lambda p: smoothstep(-0.004, 0.012, (p - line[-16][:3]) @ np.array(out))
+
+    def crawls(p):
+        """Flat on the tie, apart from the end that looks round."""
+        a = rises(p)
+        return {**{name: w * (1 - a) for name, w in held(p).items()}, "worm": a}
     pale = flesh("WormSkin", "#e6c79a", light="#fff3cf", dark="#a8734a", flush="#d77f78", rough=0.22, dab=80)
-    return [Piece("Worm", clay, pale, 130, "Skin", {"flush": near((tip, 0.03))}, fine=fine, only=["tie5", "tie6", "tie7", "worm"]),
-            Piece("WormEyes", loose(beads), bead, 40, bone="worm")], {"worm": bone}
+    return [Piece("Worm", clay, pale, 140, "Skin", {"flush": near((tip, 0.03))}, fine=fine, weights=crawls, thin=True),
+            Piece("WormEyes", beads, bead, 40, bone="worm")], {"worm": bone}
 
 
 worm, worm_bones = make_worm()
-who.add(*make_ugly(), *worm)
+who.add(make_face(), *make_ugly(), *worm)
 who.add(tie, collar, knot, glasses, *hair, *badge, *shorts, *slipper)
 for more in (tie_bones, worm_bones, hair_bones, badge_bones, slipper_bones, {"glasses": Bone(MID, MID + V((0, -0.1, 0)), "head", 0.1)}):
     who.bones.update(more)
-who.finish("foggler_wendell", more_views={"bust": ((0.12, -1, 0.0), (0.0, -0.1, 2.16), 0.80),
+who.finish("foggler_wendell", card_moment=("idle", 2.2),
+           more_views={"bust": ((0.12, -1, 0.0), (0.0, -0.1, 2.16), 0.80), "neck": ((0.55, -1, 0.05), (0.02, 0, 1.55), 1.0),
                                           "foot": ((0.5, -1, 0.35), V(who.bones["foot.L"].head) + V((0, -0.08, 0.08)), 0.55), "hair": ((0.3, -1, 0.5),
                                                             at["crown"], 0.5), "badge": ((0.35, -1, 0.1), (0.03, -0.2, 0.68), 0.5)})

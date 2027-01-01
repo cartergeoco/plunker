@@ -8,7 +8,9 @@ forward like a tap, two wet eyes and a worried little mouth.
     who.round_neck(0.7, 90, 0.005)       # a point on the skin of the neck: 0 is its front, 90 its left, 180 its back
     who.add(Piece(...)); who.under.append((shorts, 0.01)); who.finish("foggler_wendell")
 
-The skin becomes a mesh only in finish(), so until then its clays may still be changed."""
+The skin becomes a mesh only in finish(), so until then who.clays["skin"] (body and neck), "head", "arm.R" and so on may still be changed.
+Bones: root, hips, belly, neck1 to neck8, head, jaw, and on each side eye, lid, low, upperarm, forearm, hand, fingers, thigh, shin, foot.
+They move with moves/all_fogglers.py."""
 from creature import *
 
 LEG, TAP, VEIN = 0.40, 0.07, "#a2406c"
@@ -75,10 +77,13 @@ class Foggler(Being):
         self.wattle = max(0.0, age - 0.5) * 1.6 if wattle is None else wattle
         self.blood, self.drool, self.parts = 0.40 + 0.5 * age if blood is None else blood, drool, []
         rng = np.random.default_rng(seed)
-        look = dict(light="#ffb27a", dark="#8f2f2a", flush="#d23b4b") if tone == "#ef6f3c" else dict(light=shift(tone, 0.38), dark=shift(tone, -0.45), flush="#d23b4b")
+        look = dict(light="#ffb27a", dark="#8f2f2a", flush="#d23b4b") if tone == "#ef6f3c" else dict(light=shift(tone, 0.38), dark=shift(tone, -0.45),
+                flush="#d23b4b")
         self.skin = hide("Skin", tone, belly=cream, spots=freckles, stripes=VEIN, spot_size=0.046, rough=0.32, dab=22, contrast=1.3, pores=0.0006, **look)
-        self.fineskin = hide("FineSkin", tone, belly=cream, spots=freckles, stripes=VEIN, spot_size=0.028, rough=0.31, dab=34, contrast=1.3, pores=0.0005, **look)
-        self.lidskin = hide("LidSkin", shift(tone, -0.10), tips=shadow, spots=None if shadow else freckles, spot_size=0.022, rough=0.30, dab=44, contrast=1.3, pores=0.0004, **look)
+        self.fineskin = hide("FineSkin", tone, belly=cream, spots=freckles, stripes=VEIN, spot_size=0.028, rough=0.31, dab=34, contrast=1.3, pores=0.0005,
+                             **look)
+        self.lidskin = hide("LidSkin", shift(tone, -0.10), tips=shadow, spots=None if shadow else freckles, spot_size=0.022, rough=0.30, dab=44, contrast=1.3,
+                            pores=0.0004, **look)
         self._lay_neck(neck, path)
         self._crease(rng)
         self._sculpt_neck()
@@ -131,7 +136,7 @@ class Foggler(Being):
 
     def _crease(self, rng):
         """Where the creases of the neck are: closer at the bends, none like the other."""
-        self.creases, s, k = [], 0.045, 0
+        self.creases, s = [], 0.045
         while s < self.length - 0.02:
             i = int(np.argmin(np.abs(self.s - s)))
             tight = float(np.linalg.norm(self.bend[i])) * float(self.radius[i])
@@ -139,7 +144,6 @@ class Foggler(Being):
             self.creases.append(Ring(s, rng.uniform(0.0085, 0.0115) * (1.35 if big else 0.8), rng.uniform(0.9, 1.25) if big else rng.uniform(0.35, 0.75), rng,
                                      0.0 if big else rng.choice([0.0, 0.7, 1.4])))
             s += rng.uniform(0.022, 0.056) / (1 + 0.9 * min(tight, 1.0))
-            k += 1
 
     def _rolls(self, s, a):
         """How deep in a crease of the neck these places are, 0 to 1."""
@@ -211,8 +215,9 @@ class Foggler(Being):
         if self.wattle > 0:
             reach = self.wattle * self.big
             ends = [self.round_neck(1 - b * self.big / self.length, 0, -0.030) for b in (0.16, 0.24, 0.33, 0.44)]
-            for k, (drop, r) in enumerate(((0.95, 0.017), (0.72, 0.016), (0.50, 0.015), (0.28, 0.014), (0.08, 0.013))):
-                hang = [V(ends[0].tolist()), V(ends[1].tolist()) + V((0.006, -0.020, -0.085)) * drop * reach, V(ends[2].tolist()) + V((-0.004, -0.050, -0.065)) * drop * reach, V(ends[3].tolist())]
+            for drop, r in ((0.95, 0.017), (0.72, 0.016), (0.50, 0.015), (0.28, 0.014), (0.08, 0.013)):
+                hang = [V(ends[0].tolist()), V(ends[1].tolist()) + V((0.006, -0.020, -0.085)) * drop * reach,
+                        V(ends[2].tolist()) + V((-0.004, -0.050, -0.065)) * drop * reach, V(ends[3].tolist())]
                 clay.add(rope([(*q, r * (1.25 if 0 < i < 3 else 1)) for i, q in enumerate(hang)], 0, 7), 0.022)
         clay.uneven(9, 0.006 + 0.005 * self.age, self.seed + 11)
 
@@ -252,10 +257,14 @@ class Foggler(Being):
             body.add(ball((s * 0.110, 0.0, z(0.412)), (0.085, 0.085, 0.075)), 0.06)
             body.add(ball((s * 0.100 * k, -0.096 * k, z(0.705 + 0.008 * s)), (0.078, 0.050, 0.040), (16, s * 10, s * -18)), 0.030)   # what was a chest once
             body.add(ball((s * 0.200 * k, 0.030, z(0.512 + 0.01 * s)), (0.062, 0.110, 0.040)), 0.04)   # and on the hips
-        sag = [[(-0.30, 0.20, z(0.668), 0.0050), (-0.32, 0.04, z(0.640), 0.0065), (-0.24, -0.14, z(0.618), 0.0070), (-0.12, -0.30, z(0.622), 0.0045), (0.02, -0.34, z(0.634), 0.0030),
-                (0.14, -0.30, z(0.630), 0.0045), (0.24, -0.14, z(0.632), 0.0070), (0.32, 0.04, z(0.655), 0.0065), (0.30, 0.20, z(0.680), 0.0050)],   # under what was a chest once
-               [(0.30, 0.18, z(0.580), 0.0050), (0.34, 0.02, z(0.556), 0.0065), (0.28, -0.12, z(0.560), 0.0025)], [(-0.30, 0.16, z(0.592), 0.0050), (-0.34, 0.0, z(0.572), 0.0060), (-0.28, -0.12, z(0.580), 0.0025)],
-               [(-0.16, 0.30, z(0.560), 0.0030), (0.02, 0.30, z(0.545), 0.0050), (0.17, 0.30, z(0.565), 0.0030)], [(-0.12, 0.30, z(0.700), 0.0025), (0.0, 0.30, z(0.690), 0.0045), (0.13, 0.30, z(0.704), 0.0025)]]
+        # one fold right round him, under what was a chest once, and shorter ones at his sides, above and below his belly
+        sag = [[(-0.30, 0.20, z(0.668), 0.0050), (-0.32, 0.04, z(0.640), 0.0065), (-0.24, -0.14, z(0.618), 0.0070), (-0.12, -0.30, z(0.622), 0.0045),
+                (0.02, -0.34, z(0.634), 0.0030),
+                (0.14, -0.30, z(0.630), 0.0045), (0.24, -0.14, z(0.632), 0.0070), (0.32, 0.04, z(0.655), 0.0065), (0.30, 0.20, z(0.680), 0.0050)],
+               [(0.30, 0.18, z(0.580), 0.0050), (0.34, 0.02, z(0.556), 0.0065), (0.28, -0.12, z(0.560), 0.0025)],
+               [(-0.30, 0.16, z(0.592), 0.0050), (-0.34, 0.0, z(0.572), 0.0060), (-0.28, -0.12, z(0.580), 0.0025)],
+               [(-0.16, 0.30, z(0.560), 0.0030), (0.02, 0.30, z(0.545), 0.0050), (0.17, 0.30, z(0.565), 0.0030)],
+               [(-0.12, 0.30, z(0.700), 0.0025), (0.0, 0.30, z(0.690), 0.0045), (0.13, 0.30, z(0.704), 0.0025)]]
         for line in sag:                                                         # folds where the weight pulls
             wide = curve(line, 5)[:, 3]
             body.cut(rope([(*q, w * (0.9 + 0.6 * old)) for q, w in zip(onto(body, line, lambda p: (0, 0.0, p[2]), -0.001), wide)], 0, 1), 0.030)
@@ -278,7 +287,8 @@ class Foggler(Being):
             drift = np.cumsum(rng.normal(0, 7, len(at)))
             self.veins.append([self.round_neck(u, angle + 14 * math.sin(u * 31 + angle) + d - drift.mean(), 0.0005) for u, d in zip(at, drift)])
             u = len(at) // 2                                                     # and a branch
-            self.veins.append([self.round_neck(at[u] + 0.012 * k, angle + 14 * math.sin(at[u] * 31 + angle) + drift[u] - drift.mean() + 11 * k, 0.0005) for k in range(4)])
+            self.veins.append([self.round_neck(at[u] + 0.012 * k, angle + 14 * math.sin(at[u] * 31 + angle) + drift[u] - drift.mean() + 11 * k, 0.0005)
+                               for k in range(4)])
         for line in self.veins:
             self.detail.add(rope([(*q, 0.0036 * (1 - 0.6 * i / len(line))) for i, q in enumerate(line)], 0, 2), 0.007)
         sides = lambda q: (self.along_neck(q)[0] > 0.10) * (np.cos(self.along_neck(q)[1]) < 0.45) * 0.7 + (q[:, 2] > 0.50 + up) * (q[:, 1] > 0.0) * 0.4
@@ -288,7 +298,6 @@ class Foggler(Being):
 
     def _sculpt_arm(self, side, wrist=None):
         s, up, k = (-1 if side == ".R" else 1), self.up, self.size
-        rng = np.random.default_rng(self.seed + (7 if s < 0 else 8))
         a = V((s * 0.112 * k, 0.012, 0.785 + up))
         c = V(wrist) if wrist is not None else V((s * (0.315 * k if s < 0 else 0.300 * k), -0.020 - (0.04 if s > 0 else 0), (0.400 if s < 0 else 0.425) + up))
         long1, long2, g = 0.235, 0.225, self.grip
@@ -323,10 +332,12 @@ class Foggler(Being):
         for line in digits.values():
             pts = curve([(*spot(*p[:3]), p[3]) for p in line], 6)
             for j in (len(pts) // 3, len(pts) // 2, len(pts) * 2 // 3):
-                lines.append([V(pts[j][:3].tolist()) + (flat * math.cos(q) + (V((pts[j + 1] - pts[j - 1])[:3].tolist()).normalized().cross(flat)) * math.sin(q)) * float(pts[j][3])
+                lines.append([V(pts[j][:3].tolist()) + (flat * math.cos(q) + (V((pts[j + 1] - pts[j - 1])[:3].tolist()).normalized().cross(flat))
+                                                        * math.sin(q)) * float(pts[j][3])
                               for q in np.linspace(-1.2, 1.2, 7)])
         for j in range(4):
-            lines.append([b + down * (0.011 * (j - 1.5)) + (out.normalized() * math.cos(q) + down.cross(out.normalized()) * math.sin(q)) * 0.033 for q in np.linspace(-1.3, 1.3, 8)])
+            lines.append([b + down * (0.011 * (j - 1.5)) + (out.normalized() * math.cos(q) + down.cross(out.normalized()) * math.sin(q)) * 0.033
+                          for q in np.linspace(-1.3, 1.3, 8)])
             lines.append([c + palm * (0.008 * (j - 2)) + (flat * math.cos(q) + palm.cross(flat) * math.sin(q)) * 0.0245 for q in np.linspace(-1.4, 1.4, 8)])
         fine.carve(lines, 0.0011 + 0.0006 * self.age, 0.006)
         fine.folds(45, 0.0009 + 0.0014 * self.age, self.seed + 60, (0.5, 0.5, 1.6), 0.25)
@@ -340,8 +351,10 @@ class Foggler(Being):
         self.at["hand" + side] = spot(0.055, 0, 0)
         self.at["wrist" + side] = c
         knuckle = spot(0.078, 0, 0)
-        self.bones.update({"upperarm" + side: Bone(a, b, "hips", 0.045, (0, -1, 0), soft=0.035), "forearm" + side: Bone(b, c, "upperarm" + side, 0.040, (0, -1, 0), soft=0.030),
-                           "hand" + side: Bone(c, knuckle, "forearm" + side, 0.045, flat, soft=0.020), "fingers" + side: Bone(knuckle, spot(0.18, 0, 0), "hand" + side, 0.04, flat, soft=0.018)})
+        self.bones.update({"upperarm" + side: Bone(a, b, "hips", 0.045, (0, -1, 0), soft=0.035),
+                           "forearm" + side: Bone(b, c, "upperarm" + side, 0.040, (0, -1, 0), soft=0.030),
+                           "hand" + side: Bone(c, knuckle, "forearm" + side, 0.045, flat, soft=0.020),
+                           "fingers" + side: Bone(knuckle, spot(0.18, 0, 0), "hand" + side, 0.04, flat, soft=0.018)})
 
     def _sculpt_leg(self, side):
         s, up, low = (-1 if side == ".R" else 1), self.up, self.lift
@@ -364,7 +377,8 @@ class Foggler(Being):
         clay.uneven(16, 0.005, self.seed + 70 + s).cut(half_space((0, 0, low), (0, 0, 1)), 0.010)
         fine, lines = clay.copy(), []
         for j in range(4):
-            lines.append([b + V((s * 0.004, -0.010, 0.030 - 0.017 * j)) + V((math.sin(q) * 0.047, -math.cos(q) * 0.047, 0.006 * math.cos(q * 2))) for q in np.linspace(-1.1, 1.1, 8)])
+            lines.append([b + V((s * 0.004, -0.010, 0.030 - 0.017 * j)) + V((math.sin(q) * 0.047, -math.cos(q) * 0.047, 0.006 * math.cos(q * 2)))
+                          for q in np.linspace(-1.1, 1.1, 8)])
             lines.append([c + V((math.sin(q) * 0.036, -math.cos(q) * 0.036, 0.020 - 0.011 * j)) for q in np.linspace(-1.5, 1.5, 9)])
         fine.carve(lines, 0.0014 + 0.0008 * self.age, 0.008)
         fine.folds(40, 0.0012 + 0.0016 * self.age, self.seed + 80, (0.6, 0.6, 1.5), 0.25)
@@ -376,7 +390,8 @@ class Foggler(Being):
         self.at["foot" + side] = spot(0.09, 0, 0)
         self.at["knee" + side] = b
         self.at["toes" + side] = [spot(*t[:3]) for t in toes]
-        self.bones.update({"thigh" + side: Bone(a, b, "hips", 0.065, (0, -1, 0), soft=0.05), "shin" + side: Bone(b, c, "thigh" + side, 0.045, (0, -1, 0), soft=0.035),
+        self.bones.update({"thigh" + side: Bone(a, b, "hips", 0.065, (0, -1, 0), soft=0.05),
+                           "shin" + side: Bone(b, c, "thigh" + side, 0.045, (0, -1, 0), soft=0.035),
                            "foot" + side: Bone(c, spot(0.20, 0, 0.02), "shin" + side, 0.06, (0, 0, 1), soft=0.03)})
 
     # ------------------------------------------------------------------ head
@@ -397,7 +412,8 @@ class Foggler(Being):
             clay.add(ball(c + V((0, 0.040 * h, 0.002)), r + 0.012 * h), 0.040 * h)                  # cups for the eyes
             clay.add(ball(c + V((0, 0.040 * h, r * 0.34)), r * 0.97), 0.030 * h)                     # and the forehead that hangs over them
             clay.add(ball(c + V((0, 0.030 * h, r * (0.34 + max(rise, 0) * 0.85))), (r * 0.90, r * 0.84, r * 0.95)), 0.030 * h)   # it goes up with the brow
-            clay.add(ball(c + V((0, 0.018 * h, -0.011 * h)), (r * 0.80, r + 0.006 * h, r + 0.009 * h)), 0.030 * h)              # a floor below them, or large eyes fall through the cheek
+            # a floor below them, or large eyes fall through the cheek
+            clay.add(ball(c + V((0, 0.018 * h, -0.011 * h)), (r * 0.80, r + 0.006 * h, r + 0.009 * h)), 0.030 * h)
         clay.add(ball(at(0.004, -0.052, -0.094), (0.064 * h, 0.062 * h, 0.044 * h)), 0.040 * h)       # muzzle
         bow, wide = 9.0 * self.mood, 0.0022 + 0.0105 * self.gape                     # how far the corners of the mouth hang, and half its opening
         edge = lambda x: -0.124 + bow * x * x - 0.07 * x
@@ -405,10 +421,13 @@ class Foggler(Being):
         mouth = clay.blank()
         for x in np.linspace(-0.038, 0.040, 26):
             slim = wide * (1 - (abs(x - 0.001) / 0.046) ** 2)
-            mouth.add(limb(at(x, -0.122 + 9 * x * x, edge(x) - slim + 0.002), (slim + 0.0006) * h, at(x * 0.6, -0.074, edge(x * 0.6) - slim), (slim + 0.003) * h), 0.002)
-        lip = [(x, y, edge(x) + up_, r) for x, y, up_, r in ((-0.050, -0.076, -0.001, 0.0120), (-0.036, -0.101, 0.0120, 0.0150), (-0.016, -0.118, 0.0150, 0.0170),
+            mouth.add(limb(at(x, -0.122 + 9 * x * x, edge(x) - slim + 0.002), (slim + 0.0006) * h, at(x * 0.6, -0.074, edge(x * 0.6) - slim),
+                           (slim + 0.003) * h), 0.002)
+        lip = [(x, y, edge(x) + up_, r) for x, y, up_, r in
+               ((-0.050, -0.076, -0.001, 0.0120), (-0.036, -0.101, 0.0120, 0.0150), (-0.016, -0.118, 0.0150, 0.0170),
                (0.004, -0.129, 0.0100, 0.0210), (0.024, -0.118, 0.0150, 0.0175), (0.041, -0.100, 0.0110, 0.0150), (0.053, -0.074, -0.002, 0.0120))]
-        low = [(x, y, edge(x) - 2 * wide * f - 0.0105, r) for x, y, f, r in ((-0.043, -0.074, 0.1, 0.0100), (-0.022, -0.092, 0.8, 0.0125), (0.003, -0.097, 1.0, 0.0140),
+        low = [(x, y, edge(x) - 2 * wide * f - 0.0105, r) for x, y, f, r in
+               ((-0.043, -0.074, 0.1, 0.0100), (-0.022, -0.092, 0.8, 0.0125), (0.003, -0.097, 1.0, 0.0140),
                (0.026, -0.091, 0.8, 0.0125), (0.046, -0.072, 0.1, 0.0100))]
         clay.add(rope([(*at(*p[:3]), p[3] * h) for p in low], 0, 5), 0.012 * h)
         clay.add(rope([(*at(*p[:3]), p[3] * h) for p in lip], 0, 5), 0.013 * h)
@@ -420,7 +439,8 @@ class Foggler(Being):
                                math.sin(q) * (r + (0.006 + drop * (0.6 + old)) * h))) for q in np.linspace(math.pi + 0.45, math.tau - 0.45, 11)]
                 clay.add(rope(line, thick * h * (0.8 + 0.5 * old), 3), 0.010 * h)
             b = self.brows[name == ".L"] * r
-            brow = [(c.x + s * r * 1.04, c.y + 0.022 * h, c.z + r * 0.48 + b * 0.2, 0.011), (c.x + s * r * 0.60, c.y - 0.020 * h, c.z + r * 1.00 + b * 0.8, 0.018),
+            brow = [(c.x + s * r * 1.04, c.y + 0.022 * h, c.z + r * 0.48 + b * 0.2, 0.011),
+                    (c.x + s * r * 0.60, c.y - 0.020 * h, c.z + r * 1.00 + b * 0.8, 0.018),
                     (c.x - s * r * 0.08, c.y - 0.028 * h, c.z + r * 1.26 + b, 0.021), (c.x - s * r * 0.58, c.y + 0.002 * h, c.z + r * 1.20 + b * 0.9, 0.013)]
             clay.add(rope([(*p[:3], p[3] * h) for p in brow], 0, 5), 0.030 * h)
             clay.cut(ball(c, r + 0.0015), 0.003).cut(ball(c + V((0, -0.014 * h, 0)), r + 0.001), 0.005)   # twice, or the rim is too thin to hold
@@ -429,7 +449,8 @@ class Foggler(Being):
             clay.add(ring(ear, (s, 0.25, 0.1), (0.018 * h, 0.022 * h), 0.0075 * h, 16), 0.008 * h)
             clay.cut(ball(ear, (0.022 * h, 0.012 * h, 0.015 * h)), 0.006 * h)
             self.at["ear" + name] = ear
-            lines.append([at(s * 0.026 + 0.004, -0.20, -0.062), at(s * 0.052, -0.20, -0.084), at(s * 0.070, -0.17, -0.118), at(s * 0.072, -0.14, -0.150)])   # from the nose round the mouth
+            # from the nose round the mouth
+            lines.append([at(s * 0.026 + 0.004, -0.20, -0.062), at(s * 0.052, -0.20, -0.084), at(s * 0.070, -0.17, -0.118), at(s * 0.072, -0.14, -0.150)])
             lines.append([at(s * 0.034, -0.16, -0.172 - wide), at(0.006, -0.20, -0.166 - wide)])
         clay.without(mouth, 0, 0.005)
         lines = [onto(clay, line, lambda p: (F.x, F.y + 0.01 * h, p[2])) for line in lines]
@@ -441,12 +462,14 @@ class Foggler(Being):
         fine.carve([[at(0.004, -0.150, -0.098), at(0.005, -0.150, -0.112)]], 0.0016 * h, 0.006 * h)
         veins = []
         for s in (-1, 1):
-            temple = [at(s * 0.20, -0.005, 0.105), at(s * 0.20, 0.030, 0.082 + 0.008 * s), at(s * 0.20, 0.060, 0.100), at(s * 0.20, 0.098, 0.070 + 0.01 * s), at(s * 0.20, 0.145, 0.088)]
+            temple = [at(s * 0.20, -0.005, 0.105), at(s * 0.20, 0.030, 0.082 + 0.008 * s), at(s * 0.20, 0.060, 0.100), at(s * 0.20, 0.098, 0.070 + 0.01 * s),
+                      at(s * 0.20, 0.145, 0.088)]
             veins += [temple, [temple[1], at(s * 0.20, 0.052, 0.045), at(s * 0.20, 0.050, 0.010), at(s * 0.20, 0.030, -0.020)]]
         veins = [onto(clay, line, lambda p: (F.x, p[1], min(p[2], F.z + 0.05 * h)), 0.0002, 4) for line in veins]
         for line in veins:
             fine.add(rope([(*q, 0.0030 * h * (1 - 0.6 * i / len(line))) for i, q in enumerate(line)], 0, 1), 0.006)
-        free = lambda q: (q[:, 1] > F.y - 0.005 * h) * (q[:, 2] > F.z - 0.06 * h) * (np.min([np.linalg.norm(q - np.array(c), axis=1) / r for c, r in self.eyes.values()], 0) > 1.10)
+        free = lambda q: ((q[:, 1] > F.y - 0.005 * h) * (q[:, 2] > F.z - 0.06 * h)
+                          * (np.min([np.linalg.norm(q - np.array(c), axis=1) / r for c, r in self.eyes.values()], 0) > 1.10))
         fine.warts(scatter(clay, 15, self.seed + 33, free, 0.030 * h), (0.0032 * h, 0.0085 * h), self.seed + 34, 0.9)
         in_mouth = lambda p: 1 - smoothstep(0.0, 0.008 * h, mouth.distance(p))
         lips = near(*[(at(*p[:3]), 0.030 * h) for p in lip + low], (at(0.004, -0.11, -0.09), 0.050 * h))
@@ -461,8 +484,11 @@ class Foggler(Being):
         self.clays["head"], self.mouth = clay, mouth
         self.parts += [lambda under: Piece("Head", clay, self.fineskin, self.FACES["Head"], "Skin",
                                                    {"flush": lambda p: np.maximum(np.maximum(lips(p) * 0.85, sockets(p) * 0.65), in_mouth(p)), "deep": in_mouth,
-                                                    "line": lambda p: np.maximum(in_mouth(p) * 0.9, along(lines, 0.005 * h)(p) * 0.6), "stripes": lambda p: along(veins, 0.0062 * h)(p) * 0.6, "wet": near(*[(at(*p[:3]), 0.034 * h) for p in lip[1:6]]),
-                                                    "spots": lambda p: smoothstep(0.02, 0.10, (p[:, 2] - F.z) / h) * smoothstep(-0.06, 0.01, (p[:, 1] - F.y) / h)},
+                                                    "line": lambda p: np.maximum(in_mouth(p) * 0.9, along(lines, 0.005 * h)(p) * 0.6),
+                                                    "stripes": lambda p: along(veins, 0.0062 * h)(p) * 0.6,
+                                                    "wet": near(*[(at(*p[:3]), 0.034 * h) for p in lip[1:6]]),
+                                                    "spots": lambda p: (smoothstep(0.02, 0.10, (p[:, 2] - F.z) / h)
+                                                                        * smoothstep(-0.06, 0.01, (p[:, 1] - F.y) / h))},
                                                    fine=fine, weights=weights, thin=True, under=under)]
         mat = wet_eye("EyeMat", iris, self.blood)
         self.water = flesh("Water", "#a5d9d0", light="#e9fffa", dark="#5faaa6", flush="#a5d9d0", rough=0.08, dab=90, pores=0.0)
@@ -480,14 +506,16 @@ class Foggler(Being):
             way = onto(clay, [at(-0.0125, -0.2, -0.0865), at(-0.0140, -0.2, -0.096), at(-0.0135, -0.2, -0.1055), at(-0.0130, -0.2, -0.1130)],
                        lambda p: (F.x, F.y - 0.02 * h, p[2]), 0.001)[::5]
             drop = sculpt.Clay(np.min(way, 0) - 0.016, np.max(way, 0) + 0.016, 0.0010)
-            drop.add(rope([(*q, r * h) for q, r in zip(way, (0.0030, 0.0036, 0.0058, 0.0074))], 0, 4)).add(ball(way[-1] + np.array((0, -0.001, -0.002)), 0.0086 * h), 0.004)
+            drop.add(rope([(*q, r * h) for q, r in zip(way, (0.0030, 0.0036, 0.0058, 0.0074))], 0, 4)).add(
+                ball(way[-1] + np.array((0, -0.001, -0.002)), 0.0086 * h), 0.004)
             self.add(Piece("Drop", drop, self.water, 70, "Eye", bone="head"))
         if self.drool > 0:                                                       # from the lower lip, on one side
             x, long = -0.027, 0.030 + 0.075 * self.drool
             p = V(skin_point(clay, at(x, -0.086, edge(x) - 2 * wide * 0.7 - 0.010), at(x, -0.092, edge(x) - 2 * wide * 0.7 - 0.2), -0.004, 0.08).tolist())
             string = [p, p + V((0.001, -0.002, -0.25 * long)), p + V((-0.0015, -0.001, -0.62 * long)), p + V((0.001, 0, -long))]
             drool_ = sculpt.Clay(np.min(string, 0) - 0.014, np.max(string, 0) + 0.014, 0.0010)
-            drool_.add(rope([(*q, r) for q, r in zip(string, (0.0052, 0.0026, 0.0022, 0.0034))], 0, 6)).add(ball(string[-1] + V((0, 0, -0.003)), (0.0056, 0.0056, 0.0070)), 0.005)
+            drool_.add(rope([(*q, r) for q, r in zip(string, (0.0052, 0.0026, 0.0022, 0.0034))], 0, 6)).add(
+                ball(string[-1] + V((0, 0, -0.003)), (0.0056, 0.0056, 0.0070)), 0.005)
             self.add(Piece("Drool", drool_, self.water, 70, "Eye", bone="jaw"))
         self.bones["jaw"] = Bone(at(0.004, 0.010, -0.122), at(0.004, -0.110, -0.152), "head", 0.05 * h)
         self.at.update({"mouth": at(0.0, -0.118, edge(0) + 0.001), "crown": skin_point(clay, at(0, 0.02, 0), at(0, 0.03, 1))})
@@ -506,8 +534,10 @@ class Foggler(Being):
             q = (p - np.array(c, "f4")) / r
             across, high, ahead = q @ np.array(side, "f4"), q @ np.array(up, "f4"), q @ np.array(way, "f4")
             return np.degrees(np.arctan2(np.hypot(across, high), ahead)), np.where(ahead > 0, np.degrees(np.sqrt(across ** 2 / flat + high ** 2 * flat)), 180.0)
-        masks = {"iris": lambda p: 1 - smoothstep(iris_size - 0.8, iris_size + 0.8, angles(p)[0]), "pupil": lambda p: 1 - smoothstep(pupil_size - 0.7, pupil_size + 0.7, angles(p)[1]),
-                 "rim": lambda p: smoothstep(iris_size - 6.0, iris_size - 0.5, angles(p)[0]), "inner": lambda p: 1 - smoothstep(pupil_size * 0.8, pupil_size + 6.5, angles(p)[0]),
+        masks = {"iris": lambda p: 1 - smoothstep(iris_size - 0.8, iris_size + 0.8, angles(p)[0]),
+                 "pupil": lambda p: 1 - smoothstep(pupil_size - 0.7, pupil_size + 0.7, angles(p)[1]),
+                 "rim": lambda p: smoothstep(iris_size - 6.0, iris_size - 0.5, angles(p)[0]),
+                 "inner": lambda p: 1 - smoothstep(pupil_size * 0.8, pupil_size + 6.5, angles(p)[0]),
                  "back": lambda p: smoothstep(38, 95, angles(p)[0]), "shot": lambda p: smoothstep(iris_size + 5, 72, angles(p)[0])}
         return [Piece("Eye" + name, clay, mat, self.FACES["Eye"], "Eye", masks, bone="eye" + name)], {"eye" + name: Bone(c, c + way * r, "head", r)}
 
@@ -518,14 +548,23 @@ class Foggler(Being):
         clay = Clay(c - V((r, r, r)) * 1.35, c + V((r, r, r)) * 1.35, r / 38)
         clay.add(ball(c, r + t))
         height = lambda x, y: c.z + r * open_ + tilt * (x - c.x) - flip * bend * (x - c.x) ** 2 / r - 0.10 * flip * (y - c.y) * 1.0
-        clay.cut((np.full(3, -9.0), np.full(3, 9.0), lambda x, y, z: (z - height(x, y)) * flip * 0.9), t * 0.5)
-        rim = []
-        for q in np.linspace(-1.50, 1.50, 23):
-            el = 0.0
+        spread = np.linspace(-1.50, 1.50, 23)
+        if lower:
+            clay.cut((np.full(3, -9.0), np.full(3, 9.0), lambda x, y, z: (height(x, y) - z) * 0.9), t * 0.5)
+            rise = np.zeros(23)
             for _ in range(14):
-                p = c + V((math.sin(q) * math.cos(el), -math.cos(q) * math.cos(el), math.sin(el))) * (r + t * 0.62)
-                el = float(np.clip(el + (height(p.x, p.y) - p.z) / r * 0.8, -1.45, 1.45))
-            rim.append((*p, t * (0.62 + 0.14 * math.cos(q))))
+                seen = c.x + np.sin(spread) * np.cos(rise) * (r + t * 0.62), c.y - np.cos(spread) * np.cos(rise) * (r + t * 0.62)
+                rise = np.clip(rise + (height(*seen) - c.z - np.sin(rise) * (r + t * 0.62)) / r * 0.8, -1.45, 1.45)
+            line = np.stack((np.sin(spread) * np.cos(rise), -np.cos(spread) * np.cos(rise), np.sin(rise)), 1)
+        else:
+            across, ahead, rise = np.sin(spread), np.cos(spread), np.zeros(23)      # a visor: it turns round the two corners of the eye and covers its
+            for _ in range(20):                                                      # back as well, or there would be a hole above it when it is shut
+                seen = height(c.x + across * (r + t * 0.62), c.y - ahead * np.cos(rise) * (r + t * 0.62)) - c.z
+                rise = np.arcsin(np.clip(seen / (ahead * (r + t * 0.62)), -0.95, 0.95))
+            turned = lambda x: np.interp((x - c.x) / (r + t * 0.62), across, rise)
+            clay.cut((np.full(3, -9.0), np.full(3, 9.0), lambda x, y, z: ((y - c.y) * np.sin(turned(x)) + (z - c.z) * np.cos(turned(x))) * 0.9), t * 0.5)
+            line = np.stack((across, -ahead * np.cos(rise), ahead * np.sin(rise)), 1)
+        rim = [(*p, t * (0.62 + 0.14 * math.cos(q))) for p, q in zip(line * (r + t * 0.62) + np.array(c), spread)]
         clay.add(rope(rim, 0, 2), t * 0.5)
         clay.cut(ball(c, r * 1.012), 0)
         fine = clay.copy()
@@ -537,12 +576,15 @@ class Foggler(Being):
                 line.append(c + V((math.sin(q) * math.cos(el), -math.cos(q) * math.cos(el), math.sin(el))) * (r + t * 1.02))
             fine.cut(rope(line, r * 0.019 * deep * (0.7 + 0.6 * self.age), 2), r * 0.10)
         bone = ("low" if lower else "lid") + name
+        self.at[bone] = V(rim[len(rim) // 2][:3])                                    # the movements read from it how far it is to shut
         line = np.array([p[:3] for p in rim], "f4")
         edge = along([line], t * 2.2)
-        lowest = float(line[:, 2].min())
-        painted = lambda p: smoothstep(0.02, 0.10, (p[:, 2] - lowest) / r) * (1 - smoothstep(0.55, 0.85, (p[:, 2] - lowest) / r)) * (0 if lower or not self.shadow else 1)
+        lowest = float(line[4:-4, 2].min())
+        painted = lambda p: (smoothstep(0.02, 0.10, (p[:, 2] - lowest) / r) * (1 - smoothstep(0.55, 0.85, (p[:, 2] - lowest) / r))
+                             * (0 if lower or not self.shadow else 1))
         return [Piece(("Low" if lower else "Lid") + name, clay, self.lidskin, self.FACES["Lid"], "Skin",
-                      {"flush": lambda p: edge(p) * (0.35 if self.shadow and not lower else 0.75), "wet": edge, "tips": painted, "spots": lambda p: smoothstep(0.35, 0.8, (p[:, 2] - c.z) / r) * (0 if lower else 1)}, fine=fine, bone=bone, thin=True)], \
+                      {"flush": lambda p: edge(p) * (0.35 if self.shadow and not lower else 0.75), "wet": edge, "tips": painted,
+                       "spots": lambda p: smoothstep(0.35, 0.8, (p[:, 2] - c.z) / r) * (0 if lower else 1)}, fine=fine, bone=bone, thin=True)], \
             {bone: Bone(c, c + V((0, -1.2 * r, 0)), "head", r)}
 
     def slime(self, name, points, bone, faces=80):
@@ -565,7 +607,8 @@ class Foggler(Being):
         self.bones["belly"] = Bone((0, -0.06 * k, 0.53 + up), (0, -0.27 * k, 0.50 + up), "hips", 0.17 * k, soft=0.10)
         self.bones.update(chain("neck", spots, "hips", [float(np.interp(s, self.s, self.radius)) for s in self.joints]))
         self.bones["head"] = Bone(spots[-1], self.FACE + V((0, -0.06, 0)) * self.big, "neck8", 0.14 * self.big)
-        self.bones = dict(sorted(self.bones.items(), key=lambda one: {"root": 0, "hips": 1, "belly": 2}.get(one[0], 3 if one[0].startswith("neck") else 4 if one[0] == "head" else 5)))
+        self.bones = dict(sorted(self.bones.items(), key=lambda one: {"root": 0, "hips": 1, "belly": 2}.get(
+            one[0], 3 if one[0].startswith("neck") else 4 if one[0] == "head" else 5)))
         body = self.clays["body"]
         self.collar = 1 - 0.40 * self.big / self.length                              # where on the neck a collar sits
         self.at.update({"neck": V(self.line[0].tolist()), "collar": V(self.round_neck(self.collar).tolist()), "waist": V((0, 0, 0.455 + up)),
@@ -591,7 +634,8 @@ class Foggler(Being):
         ragged = noise(s * 1.0, np.sign(a) * 3.0, s * 0 + 0.5, 26, self.seed + 90) * 0.13 + noise(*points.T, 30, self.seed + 91) * 0.05
         neck = smoothstep(0.70, 0.84, np.cos(a) + ragged) * smoothstep(self.length * 1.01, self.length * 0.90, s)
         x, h = points[:, 0] / self.size, points[:, 2] - self.up
-        wide = np.interp(h, [0.33, 0.37, 0.46, 0.56, 0.68, 0.80, 0.90], [0.04, 0.085, 0.145, 0.150, 0.105, 0.072, 0.064]) + noise(points[:, 1], points[:, 2], x, 16, self.seed + 92) * 0.020
+        wide = (np.interp(h, [0.33, 0.37, 0.46, 0.56, 0.68, 0.80, 0.90], [0.04, 0.085, 0.145, 0.150, 0.105, 0.072, 0.064])
+                + noise(points[:, 1], points[:, 2], x, 16, self.seed + 92) * 0.020)
         belly = (1 - smoothstep(-0.016, 0.016, np.abs(x - 0.008) - wide)) * smoothstep(-0.02, -0.06, points[:, 1]) * smoothstep(0.31, 0.37, h)
         up = smoothstep(0.80, 0.90, h)
         return np.where(h > 0.95, neck, belly * (1 - up) + neck * up)
@@ -604,8 +648,12 @@ class Foggler(Being):
         red = near((self.at["belly"], 0.16), (V(self.line[0].tolist()) + V((0, -0.1, 0.02)), 0.10))
         whole = self.clays["skin"]
         out = [Piece("Body", whole, self.skin, self.FACES["Body"], "Skin",
-                     {"belly": self._front, "spots": spots, "flush": lambda p: np.maximum(red(p) * 0.30, 0.55 * smoothstep(0.35, 1.0, self._rolls(*s_of(p)[:2]))),
-                      "line": lambda p: smoothstep(0.35, 1.0, self._rolls(*s_of(p)[:2])) * 0.85 * smoothstep(0.03, 0.0, np.abs(s_of(p)[2])), "stripes": lambda p: along(self.veins, 0.0075)(p) * 0.62, "wet": lambda p: smoothstep(0.05, 0.5, noise(*p.T, 7, self.seed + 95)) * 0.8 * smoothstep(0.55, 0.9, p[:, 2] - self.up)}, weights=self._hold, under=self.under, fine=self.detail)]
+                     {"belly": self._front, "spots": spots,
+                      "flush": lambda p: np.maximum(red(p) * 0.30, 0.55 * smoothstep(0.35, 1.0, self._rolls(*s_of(p)[:2]))),
+                      "line": lambda p: smoothstep(0.35, 1.0, self._rolls(*s_of(p)[:2])) * 0.85 * smoothstep(0.03, 0.0, np.abs(s_of(p)[2])),
+                      "stripes": lambda p: along(self.veins, 0.0075)(p) * 0.62,
+                      "wet": lambda p: smoothstep(0.05, 0.5, noise(*p.T, 7, self.seed + 95)) * 0.8 * smoothstep(0.55, 0.9, p[:, 2] - self.up)},
+                      weights=self._hold, under=self.under, fine=self.detail)]
         return out + [part(self.under) for part in self.parts]
 
     def finish(self, name, size=2048, **options):

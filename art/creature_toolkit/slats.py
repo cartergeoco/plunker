@@ -3,7 +3,7 @@
     from slats import *
     who = Slat(width=0.7, height=1.25, lids=(0.5, 0.0), mouth=0.1)
     coat = who.wear([(x, z), ...], lift=0.012)                 # cloth that lies on the plate, all round it, inside an outline
-    who.add(Piece("Coat", coat, wool, 3000, weights=who.hold))  # who.hold: how the bones of the plate move it
+    who.add(Piece("Coat", coat, wool, 3000, weights=who.drape)) # how the bones of the plate move it. who.hold is the same for skin: the jaw takes it along
     who.finish("slat_sole")
 
 Nearly everything here is drawn in two dimensions, across (x) and up (z), and only then gets its little bit of depth.
@@ -94,15 +94,16 @@ class Slat(Being):
     fin: width, a number or a function of (angle in degrees) that gives one. No fin where it is 0.
     arms: False, or True. hands: two points (x, z) for right and left where they are. fists: (right, left). brawn: how thick the arms are.
     lean: degrees to the side. bend: how warped the board is. tone, light, dark, shadow (lids): colours.
+    neck: two points (x, z) in metres, from the throat to the nape: what is above this line moves with the head. Without it, the upper third does.
     shape: a function (clay, who) that carves the body further before it becomes a Piece."""
 
     def __init__(self, width=1.0, height=1.55, thick=0.08, outline=None, eyes=(0.095, 0.066), lids=(0.3, 0.2), legs=0.30, lean=0.0, tone="#2fa391",
                  seed=1, arms=True, eye_at=((-0.120, 0.850), (-0.232, 0.712)), look=((-0.30, -1, -0.05), (-0.42, -1, 0.02)), nose=1.0, mouth=0.2, smile=-0.5,
                  mouth_long=0.52, mouth_up=0.600, lips=(0.024, 0.034), lip_tone=None, teeth=3, fin=0.056, hands=None, fists=(False, False), brawn=1.0,
-                 bend=1.0, stance=0.165, tongue=False, light="#93cf9f", dark="#3d2a66", shadow=None,
+                 bend=1.0, stance=0.165, neck=None, tongue=False, light="#93cf9f", dark="#3d2a66", shadow=None,
                  iris=GOLD_EYE, pupil_size=(7.5, 10.5), drool=0, shape=None, voxel=0.0038, faces=6000):
         super().__init__()
-        self.shape, self.stance, self.tongue, self.drool = shape, stance, tongue, drool
+        self.shape, self.stance, self.neck, self.tongue, self.drool = shape, stance, neck, tongue, drool
         self.width, self.height, self.thick, self.legs, self.lean, self.bend, self.seed = width, height, thick, legs, math.tan(math.radians(lean)), bend, seed
         self.size = height / 1.55                                               # one number for things that grow with the whole
         own = outline is not None
@@ -281,7 +282,7 @@ class Slat(Being):
     # ----------------------------------------------------------------- body
 
     def _body(self, voxel, faces, lids):
-        k, top = self.size, self.legs + self.height
+        k = self.size
         reach = self.rim_line.min(0), self.rim_line.max(0)
         left = min(float(reach[0][0]), min((p[0] - p[2] for p in self.nose_line), default=0) if self.nose_line else 0, self.mouth_edge[0] - 0.05)
         low, high = (left - 0.05, -0.19, self.legs - 0.04), (float(reach[1][0]) + 0.05, 0.14, float(reach[1][1]) + 0.05)
@@ -292,7 +293,7 @@ class Slat(Being):
             (x, z, r), up = self.nose_line[2], self.nose_line[1]
             m = float(self.middle(np.float32(x), np.float32(z)))
             body.add(ball((x + 0.006, m - 0.004, z), (r * 1.02, min(r * 1.0, self.thick * 0.72), r * 0.95)), 0.03)
-            body.add(ball((up[0] + r * 0.75, m - self.thick * 0.48, z - r * 0.10), (r * 0.62, 0.022, r * 0.50), (0, 20, 0)), 0.018)       # the wing of the nose
+            body.add(ball((up[0] + r * 0.75, m - self.thick * 0.48, z - r * 0.10), (r * 0.62, 0.022, r * 0.50), (0, 20, 0)), 0.018)     # the wing of the nose
             body.cut(ball((x + r * 0.30, m - self.thick * 0.62, z - r * 0.42), (r * 0.34, 0.030, r * 0.20), (0, 25, 0)), 0.010)             # a nostril
         bed = [(x, float(self.surface(x, z)) + 0.022, z, r * 1.25 + 0.006) for x, z, r in self.lip_lines["upper"][3:-1] + self.lip_lines["lower"][-2:2:-1]]
         body.add(rope(bed, 0, 1), 0.045)                                         # a mound for the lips to lie on
@@ -502,7 +503,7 @@ class Slat(Being):
         paint = flesh("Lips", lip_tone or "#a8546c", light=shift(lip_tone, 0.4) if lip_tone else "#dca398",
                       dark=shift(lip_tone, -0.5) if lip_tone else "#47203f",
                       flush="#e0566a", rough=0.22 if lip_tone else 0.34, dab=46, contrast=1.1)
-        for which, name, bone in (("upper", "LipUpper", "head"), ("lower", "LipLower", "jaw")):
+        for which, name in (("upper", "LipUpper"), ("lower", "LipLower")):
             shape = self.lip(which)
             clay = Clay(shape[0] - 0.02, shape[1] + 0.02, 0.0024)
             clay.add(shape)
@@ -621,17 +622,24 @@ class Slat(Being):
             self.bones["flap" + side] = Bone(at(s * 0.17, 0.38), at(s * 0.45, 0.38), "chest", 0.2, (0, 0, 1))
 
     def hold(self, p):
-        """Weights: how the bones of the plate move the points of something that lies on it."""
+        """Weights: how the bones of the plate move the skin. The jaw takes lip and chin along, and less and less of the throat below them."""
+        x, k = p[:, 0], self.size
+        below = np.interp(x, self.gap[:, 0], self.gap[:, 1]) - p[:, 2]
+        jaw = smoothstep(-0.003, 0.003, below) * (1 - smoothstep(0.05 * k, 0.30 * k, below)) * (1 - smoothstep(-0.10 * k, 0.02, x - self.corner[0]))
+        return {**{name: w * (1 - jaw) for name, w in self.drape(p).items()}, "jaw": jaw}
+
+    def drape(self, p):
+        """The same for clothes and for what is under them, which stays where it is when the jaw moves."""
         x, z = p[:, 0], p[:, 2]
         u, v = self.share(x, z)
-        head, chest, spine = smoothstep(0.50, 0.62, v), smoothstep(0.27, 0.44, v), smoothstep(0.09, 0.26, v)
-        line = np.interp(x, self.gap[:, 0], self.gap[:, 1])
-        down = smoothstep(0.003, -0.003, z - line) * (1 - smoothstep(-0.10 * self.size, 0.02, x - self.corner[0])) * smoothstep(0.495, 0.545, v)
-        side = smoothstep(0.13, 0.33, np.abs(u)) * (1 - smoothstep(0.47, 0.58, v)) * smoothstep(0.02, 0.16, v)
+        head, above, chest, spine = smoothstep(0.50, 0.62, v), smoothstep(0.47, 0.58, v), smoothstep(0.27, 0.44, v), smoothstep(0.09, 0.26, v)
+        if self.neck:
+            (ax, az), (bx, bz) = self.neck
+            head = above = smoothstep(-0.05, 0.05, ((x - ax) * (az - bz) + (z - az) * (bx - ax)) / math.hypot(bx - ax, bz - az) / self.height)
+        side = smoothstep(0.13, 0.33, np.abs(u)) * (1 - above) * smoothstep(0.02, 0.16, v)
         rest = 1 - side
-        return {"hips": (1 - spine) * rest, "spine": (spine - spine * chest) * rest, "chest": spine * chest * (1 - head) * rest,
-                "head": head * rest * (1 - down),
-                "jaw": head * rest * down, "flap.R": side * (u < 0), "flap.L": side * (u >= 0)}
+        return {"hips": (1 - spine) * (1 - head) * rest, "spine": (spine - spine * chest) * (1 - head) * rest, "chest": spine * chest * (1 - head) * rest,
+                "head": head * rest, "flap.R": side * (u < 0), "flap.L": side * (u >= 0)}
 
     # ------------------------------------------------------------------ limbs
 
@@ -751,7 +759,8 @@ class Slat(Being):
                 continue
             dir_ = (way + across * spread).normalized()
             knuckle, tip = root + dir_ * long * 0.5 * w, root + (dir_ + across * spread * 0.25).normalized() * long * w
-            clay.add(flat_rope([(root.x, root.z, fat * w * 1.05), (knuckle.x, knuckle.z, fat * w * 0.95), (tip.x, tip.z, fat * w * 1.08)], y, 0.0175, 3), 0.010)
+            line = [(p.x, p.z, fat * w * wide) for p, wide in ((root, 1.05), (knuckle, 0.95), (tip, 1.08))]
+            clay.add(flat_rope(line, y, 0.0175, 3), 0.010)
             tips += [tuple(tip + V((0, -0.01, 0))), tuple(knuckle + V((0, -0.015, 0)))]
         self.knuckles = {**self.knuckles, key: tips}
 
