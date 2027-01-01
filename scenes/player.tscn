@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://src/player/player_tuning.gd" id="2_qlg0r"]
 [ext_resource type="Script" path="res://src/player/player_controls.gd" id="3_tuyoq"]
 [ext_resource type="Script" path="res://src/player/player_view.gd" id="4_fjrip"]
+[ext_resource type="Script" path="res://src/audio/player_audio.gd" id="5_audio"]
 
 [sub_resource type="Resource" id="Resource_smehm"]
 script = ExtResource("2_qlg0r")
@@ -47,3 +48,8 @@ far = 400.0
 [node name="BodyMount" type="Node3D" parent="." unique_id=1925054147]
 physics_interpolation_mode = 2
 top_level = true
+
+[node name="Audio" type="Node" parent="." unique_id=1386204417 node_paths=PackedStringArray("player", "view")]
+script = ExtResource("5_audio")
+player = NodePath("..")
+view = NodePath("../View")
