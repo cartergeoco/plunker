@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/gob_gordo.glb" id="1_model"]
+[ext_resource type="Script" path="res://src/creatures/creature.gd" id="2_script"]
+[ext_resource type="Script" path="res://src/creatures/creature_club_light.gd" id="3_club"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_gob_gordo"]
+radius = 0.62
+height = 1.85
+
+[node name="GobGordo" type="CharacterBody3D"]
+collision_mask = 3
+script = ExtResource("2_script")
+title = "Gordo and DJ Molar"
+species = "Gob with lodger"
+world = "Leasehold"
+about = "The best club in Leasehold. Gordo has not slept for nine years."
+turning_bones = Dictionary[StringName, float]({
+&"stalk": 0.5,
+&"lodger_head": 1.2
+})
+eye_bones = Array[StringName]([&"eye.R", &"eye.L", &"lodger_eye.R", &"lodger_eye.L"])
+roaming_eyes = Array[StringName]([&"eyeX1", &"eyeX2", &"eyeX3"])
+most_turn = 40.0
+most_nod = 20.0
+most_tilt = 8.0
+stride = 0.55
+pace = 0.306
+carried = Dictionary[NodePath, StringName]({
+NodePath("Lamp1"): &"uvula",
+NodePath("Lamp2"): &"uvula"
+})
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.925, 0)
+shape = SubResource("CapsuleShape3D_gob_gordo")
+
+[node name="Lamp1" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.29, 0.925, -0.29)
+script = ExtResource("3_club")
+turn = 0
+light_color = Color(1, 0.3098, 0.6275, 1)
+light_energy = 0.7
+light_specular = 0.6
+omni_range = 1.2
+
+[node name="Lamp2" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.09, 1.025, -0.35)
+script = ExtResource("3_club")
+turn = 1
+light_color = Color(0.251, 0.8157, 1, 1)
+light_energy = 0.7
+light_specular = 0.6
+omni_range = 1.2

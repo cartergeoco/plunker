@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/dribbling_wick.glb" id="1_model"]
+[ext_resource type="Script" path="res://src/creatures/creature.gd" id="2_script"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_dribbling_wick"]
+radius = 0.38
+height = 1.6
+
+[node name="DribblingWick" type="CharacterBody3D"]
+collision_mask = 3
+script = ExtResource("2_script")
+title = "Wick"
+species = "Dribbling"
+world = "Swelter"
+about = "Far too cool to melt. Ask him again in an hour."
+turning_bones = Dictionary[StringName, float]({
+&"body4": 0.35,
+&"body5": 0.35,
+&"face": 0.3
+})
+eye_bones = Array[StringName]([&"eye.R", &"eye.L"])
+roaming_eyes = Array[StringName]([&"eye.Arm", &"eye.Brow", &"eye.Hip"])
+most_turn = 20.0
+most_nod = 8.0
+most_tilt = 8.0
+stride = 0.5
+pace = 0.312
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+shape = SubResource("CapsuleShape3D_dribbling_wick")

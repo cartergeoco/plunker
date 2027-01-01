@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/foggler_mildew.glb" id="1_model"]
+[ext_resource type="Script" path="res://src/creatures/creature.gd" id="2_script"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_foggler_mildew"]
+radius = 0.36
+height = 2.3
+
+[node name="FogglerMildew" type="CharacterBody3D"]
+collision_mask = 3
+script = ExtResource("2_script")
+title = "Auntie Mildew"
+species = "Foggler"
+world = "Soup"
+about = "Tied a knot into her neck so as not to forget something. Forgot what."
+turning_bones = Dictionary[StringName, float]({
+&"neck4": 0.11,
+&"neck5": 0.11,
+&"neck6": 0.11,
+&"neck7": 0.11,
+&"neck8": 0.11,
+&"head": 0.45
+})
+eye_bones = Array[StringName]([&"eye.R", &"eye.L"])
+roaming_eyes = Array[StringName]([&"eye.Worm"])
+most_turn = 65.0
+most_nod = 26.0
+most_tilt = 9.0
+stride = 0.36
+pace = 0.27
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+shape = SubResource("CapsuleShape3D_foggler_mildew")

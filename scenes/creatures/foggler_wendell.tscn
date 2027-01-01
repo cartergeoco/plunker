@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/foggler_wendell.glb" id="1_model"]
+[ext_resource type="Script" path="res://src/creatures/creature.gd" id="2_script"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_foggler_wendell"]
+radius = 0.32
+height = 2.5
+
+[node name="FogglerWendell" type="CharacterBody3D"]
+collision_mask = 3
+script = ExtResource("2_script")
+title = "Wendell"
+species = "Foggler"
+world = "Soup"
+about = "Assistant Deputy Overlooker. Dressed for the office, down to about here."
+turning_bones = Dictionary[StringName, float]({
+&"neck5": 0.14,
+&"neck6": 0.14,
+&"neck7": 0.14,
+&"neck8": 0.14,
+&"head": 0.44
+})
+eye_bones = Array[StringName]([&"eye.R", &"eye.L"])
+most_turn = 65.0
+most_nod = 26.0
+most_tilt = 9.0
+stride = 0.4
+pace = 0.3
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+shape = SubResource("CapsuleShape3D_foggler_wendell")

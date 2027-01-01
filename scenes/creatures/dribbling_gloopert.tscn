@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/dribbling_gloopert.glb" id="1_model"]
+[ext_resource type="Script" path="res://src/creatures/creature.gd" id="2_script"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_dribbling_gloopert"]
+radius = 0.48
+height = 1.4
+
+[node name="DribblingGloopert" type="CharacterBody3D"]
+collision_mask = 3
+script = ExtResource("2_script")
+title = "Gloopert"
+species = "Dribbling"
+world = "Swelter"
+about = "Salesman. Likes to keep an eye on his customers. That one, in his hand."
+turning_bones = Dictionary[StringName, float]({
+&"body3": 0.25,
+&"body4": 0.25,
+&"body5": 0.25,
+&"face": 0.25
+})
+eye_bones = Array[StringName]([&"eye.R"])
+roaming_eyes = Array[StringName]([&"eyeA", &"eyeB", &"eyeC", &"eyeD", &"eyeE", &"eyeStalkA", &"eyeStalkB"])
+most_turn = 24.0
+most_nod = 8.0
+most_tilt = 8.0
+stride = 0.5
+pace = 0.312
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+shape = SubResource("CapsuleShape3D_dribbling_gloopert")

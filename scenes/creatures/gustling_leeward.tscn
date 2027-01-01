@@ -1,0 +1,33 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/gustling_leeward.glb" id="1_model"]
+[ext_resource type="Script" path="res://src/creatures/creature.gd" id="2_script"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_gustling_leeward"]
+radius = 0.36
+height = 1.5
+
+[node name="GustlingLeeward" type="CharacterBody3D"]
+collision_mask = 3
+script = ExtResource("2_script")
+title = "Captain Leeward"
+species = "Gustling"
+world = "Blusteria"
+about = "Has sailed straight into the wind for fifty years, and got nowhere."
+turning_bones = Dictionary[StringName, float]({
+&"chest": 0.25,
+&"head": 0.75
+})
+eye_bones = Array[StringName]([&"eye.R", &"eye.L"])
+roaming_eyes = Array[StringName]([&"eyeBootMite0", &"eyeCapMite0", &"eyeMite0", &"eyeMite1", &"eyeMite3", &"eyeNavel", &"eyeTop"])
+most_turn = 50.0
+most_nod = 20.0
+stride = 0.66
+pace = 0.44
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+shape = SubResource("CapsuleShape3D_gustling_leeward")
