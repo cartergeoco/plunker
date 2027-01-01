@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://src/dev/test_mover.gd" id="3_l606k"]
 [ext_resource type="Script" path="res://src/dev/test_crate.gd" id="4_3v85x"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="5_mp4pn"]
+[ext_resource type="PackedScene" path="res://scenes/characters/gubb.tscn" id="gubb"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_t354w"]
 sky_top_color = Color(0.25, 0.4, 0.62, 1)
@@ -782,6 +783,9 @@ texture_filter = 5
 text = "seesaw"
 font_size = 64
 outline_size = 14
+
+[node name="Gubb" parent="." instance=ExtResource("gubb")]
+transform = Transform3D(-0.847998, 0, 0.529999, 0, 1, 0, -0.529999, 0, -0.847998, 2.5, 0, 16)
 
 [node name="Start" type="Marker3D" parent="." unique_id=985344081]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 20)
