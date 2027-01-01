@@ -5,6 +5,9 @@ extends Node3D
 ## The body moves in fixed steps. This node is placed anew for every picture between two of them, and turns with the
 ## mouse directly, so that looking around never waits for a step.
 
+## A foot touches the ground, just when the head is lowest.
+signal foot_down(left: bool)
+
 const ARMS: String = "res://scenes/characters/player_arms.tscn"
 const BODY: String = "res://scenes/characters/player_body.tscn"
 
@@ -95,7 +98,13 @@ func _process(delta: float) -> void:
 	_bob = lerpf(_bob, minf(share, 1.0) if walking else 0.0, 1.0 - exp(-9.0 * delta))
 	if walking:
 		var stride: float = lerpf(STRIDE_WALK, STRIDE_SPRINT, clampf(inverse_lerp(tuning.walk_speed, tuning.sprint_speed, player.speed()), 0.0, 1.0))
-		_stride = fposmod(_stride + player.speed() / stride * delta, 2.0)
+		var before: float = _stride
+		_stride += player.speed() / stride * delta
+		if before < 0.5 and _stride >= 0.5:
+			foot_down.emit(false)
+		elif before < 1.5 and _stride >= 1.5:
+			foot_down.emit(true)
+		_stride = fposmod(_stride, 2.0)
 	# Two steps are one swing from side to side and back, but the head sinks with each of them.
 	var swing: Vector2 = Vector2(sin(PI * _stride), -absf(sin(PI * _stride)) + 0.5) * _bob
 

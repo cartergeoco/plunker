@@ -1,7 +1,10 @@
-"""Makes every sound of the game out of arithmetic, so that nothing needs a licence.
+"""Makes the sounds of the player out of recordings in art/source/player_sounds, which are all in the public domain.
 
-Run: plunk sounds             all of them
-     plunk sounds splash quack  only these
+Run: plunk sounds                 all of them
+     plunk sounds step_wood jump  only these, with all their variations
+
+Each sound has several variations, so that running does not sound like a machine. They are cut to start right at the hit,
+brought to the same loudness, and softened: less hiss at the top, a little weight at the bottom.
 """
 import sys
 import wave
@@ -11,209 +14,264 @@ import numpy as np
 import soundfile
 
 RATE = 44100
-OUT = Path(__file__).resolve().parent.parent / "assets" / "audio"
-dice = np.random.default_rng(5)
-wanted = set(sys.argv[1:])
-made = set()
+ART = Path(__file__).resolve().parent
+SOURCE = ART / "source" / "player_sounds"
+OUT = ART.parent / "assets" / "audio" / "player"
+
+# Who recorded what is in docs/CREDITS.md. The numbers are those of freesound.org.
+SNEAKERS = 170501
+SNEAKER_JUMPS = 170504
+WOOD = 464519
+METAL = 834029
+METAL_HEAVY = 698697
+SHOE_SLIDING = 461321
+SHOE_SCUFFS = 210278
+JACKET_WHOOSH = 495390
+JACKET = 555307
+HANDS = 802602
+
+STEP_LEVEL = 0.09
+LAND_LEVEL = 0.16
+
+dice = np.random.default_rng(11)
+_recordings = {}
 
 
-def time(seconds):
-    return np.arange(int(seconds * RATE)) / RATE
+# ---------------------------------------------------------------- helpers
+
+def recording(number):
+    """The whole recording in mono."""
+    if number not in _recordings:
+        sound, rate = soundfile.read(SOURCE / f"{number}.mp3", always_2d=True)
+        _recordings[number] = resample(sound.mean(axis=1), rate / RATE)
+    return _recordings[number]
 
 
-def noise(seconds, low, high):
-    """Noise between two frequencies, with soft shoulders."""
-    count = int(seconds * RATE)
-    spectrum = np.fft.rfft(dice.standard_normal(count))
-    f = np.fft.rfftfreq(count, 1 / RATE)
-    spectrum *= 1 / np.sqrt(1 + (low / np.maximum(f, 1e-3)) ** 6) / np.sqrt(1 + (f / high) ** 6)
-    sound = np.fft.irfft(spectrum, count)
-    return sound / np.abs(sound).max()
+def resample(sound, speed):
+    """Plays it faster, which makes it shorter and higher."""
+    count = int(round(len(sound) / speed))
+    spectrum = np.fft.rfft(sound)
+    fitted = np.zeros(count // 2 + 1, dtype=complex)
+    keep = min(len(spectrum), len(fitted))
+    fitted[:keep] = spectrum[:keep]
+    return np.fft.irfft(fitted, count) * count / len(sound)
 
 
-def sweep(seconds, start, end, bend=8.0):
-    """A sine that slides from one pitch to another."""
-    t = time(seconds)
-    return np.sin(2 * np.pi * np.cumsum(end + (start - end) * np.exp(-t * bend)) / RATE)
+def band(sound, low, high):
+    """Keeps what is between two frequencies, with soft shoulders."""
+    f = np.fft.rfftfreq(len(sound), 1 / RATE)
+    spectrum = np.fft.rfft(sound)
+    spectrum *= 1 / np.sqrt(1 + (low / np.maximum(f, 1e-3)) ** 6) / np.sqrt(1 + (f / high) ** 4)
+    return np.fft.irfft(spectrum, len(sound))
 
 
-def fade(sound, fall, rise=0.002):
-    t = np.arange(len(sound)) / RATE
-    return sound * np.exp(-t / fall) * np.minimum(1, t / rise)
+def envelope(sound, seconds):
+    """How loud it is from moment to moment."""
+    width = max(1, int(seconds * RATE))
+    return np.sqrt(np.maximum(np.convolve(sound ** 2, np.ones(width) / width, "same"), 1e-16))
 
 
-def lay(whole, sound, at, gain=1.0):
-    start = int(at * RATE)
-    part = sound[:max(0, len(whole) - start)]
-    whole[start:start + len(part)] += part * gain
-
-
-def lay_round(whole, sound, at, gain=1.0):
-    """Like lay, but what sticks out behind the end comes in again at the start, for loops."""
-    index = (int(at * RATE) + np.arange(len(sound))) % len(whole)
-    np.add.at(whole, index, sound * gain)
-
-
-def pluck(pitch, seconds=1.6, bright=0.5):
-    """A thumb piano: a few inharmonic partials that die at their own speed."""
-    t = time(seconds)
-    sound = sum(level * np.sin(2 * np.pi * pitch * ratio * t) * np.exp(-t * decay)
-                for ratio, level, decay in ((1, 1, 3.2), (2.01, 0.22 * bright, 6), (5.4, 0.2 * bright, 18), (8.9, 0.08 * bright, 30)))
-    return sound * np.minimum(1, t / 0.003)
-
-
-def close(sound, peak):
-    """Ends in silence, at this loudness."""
-    tail = min(len(sound) // 4, int(0.03 * RATE))
+def shaped(sound, rise, fall):
+    """Fades in and out without a click."""
     sound = sound.copy()
-    sound[-tail:] *= np.linspace(1, 0, tail)
-    return sound / np.abs(sound).max() * peak
+    first, last = int(rise * RATE), int(fall * RATE)
+    sound[:first] *= np.sin(np.linspace(0, np.pi / 2, first)) ** 2
+    sound[-last:] *= np.cos(np.linspace(0, np.pi / 2, last)) ** 2
+    return sound
 
 
-def save(name, sound, ogg=False):
-    if wanted and name not in wanted:
-        return
-    made.add(name)
-    OUT.mkdir(parents=True, exist_ok=True)
-    if ogg:
-        with soundfile.SoundFile(OUT / f"{name}.ogg", "w", RATE, 1 if sound.ndim == 1 else sound.shape[1], "VORBIS", format="OGG") as file:
-            # In pieces, because the encoder overflows its stack if it gets a long sound at once.
-            for at in range(0, len(sound), RATE):
-                file.write(np.clip(sound[at:at + RATE], -1, 1))
-        return
-    data = (np.clip(sound, -1, 1) * 32767).astype("<i2")
+def hit(number, near, seconds, low=60, high=8000, main=0.12):
+    """Cuts out the hit nearest to a moment. It starts 2 ms before the sound does, so that it answers at once.
+    With a higher main, quiet touches before the real hit are left out."""
+    whole = recording(number)
+    begin = max(0, int((near - 0.06) * RATE))
+    window = band(whole[begin:begin + int((seconds + 0.3) * RATE)], low, high)
+    loud = envelope(window, 0.002)
+    search = loud[:int(0.2 * RATE)]
+    start = int(np.argmax(search > search.max() * main))
+    start = max(0, start - int(0.002 * RATE))
+    return shaped(window[start:start + int(seconds * RATE)], 0.0015, seconds * 0.45)
+
+
+def softened(sound, amount=0.45):
+    """Takes the click out of a hit and leaves the body of it, as a softer sole would."""
+    loud = envelope(sound, 0.004)
+    gain = (loud / loud.max() + 0.02) ** -amount
+    return shaped(sound * gain, 0.0015, len(sound) / RATE * 0.5)
+
+
+def piece(number, begin, end, low=150, high=9000, speed=1.0):
+    """Cuts out a longer rustle or scrape."""
+    whole = recording(number)
+    part = resample(band(whole[int(begin * RATE):int(end * RATE)], low, high), speed)
+    return shaped(part, len(part) / RATE * 0.12, len(part) / RATE * 0.45)
+
+
+def thump(start, end, fall, seconds=0.25):
+    """The weight of the body, which microphones close to the shoe leave out."""
+    t = np.arange(int(seconds * RATE)) / RATE
+    tone = np.sin(2 * np.pi * np.cumsum(end + (start - end) * np.exp(-t * 30)) / RATE)
+    return shaped(tone * np.exp(-t / fall), 0.004, seconds * 0.3)
+
+
+def level(sound, loudness):
+    """Brings it to a loudness: that of its loudest 50 ms, as the ear hears it, which cares little about the bass."""
+    heard = envelope(band(sound, 250, 9000), 0.05).max()
+    return sound * loudness / heard
+
+
+def mix(*layers):
+    """Layers are pairs of the second they start at and the sound."""
+    whole = np.zeros(max(int(at * RATE) + len(sound) for at, sound in layers))
+    for at, sound in layers:
+        start = int(at * RATE)
+        whole[start:start + len(sound)] += sound
+    return whole
+
+
+def rounded(sound, ceiling=0.85):
+    """Peaks are pressed down softly instead of being cut off."""
+    knee = ceiling * 0.6
+    size = np.abs(sound)
+    over = size > knee
+    pressed = knee + (ceiling - knee) * np.tanh((size - knee) / (ceiling - knee))
+    return np.where(over, np.sign(sound) * pressed, sound)
+
+
+def save(name, sound):
+    data = (rounded(sound) * 32767).astype("<i2")
     with wave.open(str(OUT / f"{name}.wav"), "wb") as file:
-        file.setnchannels(1 if data.ndim == 1 else data.shape[1])
+        file.setnchannels(1)
         file.setsampwidth(2)
         file.setframerate(RATE)
         file.writeframes(data.tobytes())
 
 
-def note(step):
-    """Steps above A3."""
-    return 220 * 2 ** (step / 12)
+# ----------------------------------------------------------------- sounds
+
+def steps(number, moments, seconds, low, high, weight, main=0.12):
+    for near in moments:
+        foot = level(softened(hit(number, near, seconds, low, high, main)), STEP_LEVEL)
+        body = thump(dice.uniform(125, 145), 70, 0.03, 0.14) * weight
+        yield level(mix((0, foot), (0.002, body)), STEP_LEVEL)
 
 
-def shots():
-    thump = np.zeros(int(0.6 * RATE))
-    lay(thump, fade(sweep(0.5, 210, 62, 22), 0.1), 0, 1.0)
-    lay(thump, fade(noise(0.4, 250, 1500), 0.045), 0, 0.55)
-    lay(thump, fade(noise(0.5, 900, 5000), 0.1, 0.02), 0.01, 0.16)
-    lay(thump, fade(np.sin(2 * np.pi * 415 * time(0.2)), 0.03), 0.004, 0.25)
-    save("launch", close(thump, 0.8))
-
-    # Water in a wooden bucket: a short drop, a bubble that slides upwards and the ring of the staves.
-    plunk = np.zeros(int(0.7 * RATE))
-    lay(plunk, fade(sweep(0.4, 240, 520, 14), 0.075), 0.012, 1.0)
-    lay(plunk, fade(sweep(0.3, 480, 900, 18), 0.035), 0.05, 0.4)
-    lay(plunk, fade(np.sin(2 * np.pi * 330 * time(0.4)), 0.08), 0, 0.5)
-    lay(plunk, fade(noise(0.2, 300, 2400), 0.018), 0, 0.5)
-    save("plunk", close(plunk, 0.85))
-
-    clonk = np.zeros(int(0.4 * RATE))
-    for pitch, level, fall in ((390, 1, 0.05), (655, 0.6, 0.035), (1130, 0.35, 0.02), (1720, 0.2, 0.012)):
-        lay(clonk, fade(np.sin(2 * np.pi * pitch * time(0.35)), fall, 0.0008), 0, level)
-    lay(clonk, fade(noise(0.1, 700, 4000), 0.007), 0, 0.5)
-    save("clonk", close(clonk, 0.7))
-
-    splash = np.zeros(int(1.1 * RATE))
-    lay(splash, fade(noise(1.0, 500, 5200), 0.16, 0.008), 0, 0.8)
-    lay(splash, fade(noise(0.6, 120, 700), 0.09, 0.004), 0, 0.8)
-    for _ in range(16):
-        lay(splash, fade(sweep(0.09, *dice.uniform((500, 900), (900, 1900)), 20), 0.018), dice.uniform(0.08, 0.7), dice.uniform(0.05, 0.2))
-    save("splash", close(splash, 0.6))
-
-    thud = np.zeros(int(0.35 * RATE))
-    lay(thud, fade(sweep(0.3, 130, 60, 20), 0.06), 0)
-    lay(thud, fade(noise(0.25, 200, 1400), 0.03), 0, 0.5)
-    save("thud", close(thud, 0.6))
-
-    quack = np.zeros(int(0.62 * RATE))
-    for at, seconds, high in ((0, 0.19, 320), (0.27, 0.27, 285)):
-        t = time(seconds)
-        pitch = high * (1 + 0.16 * np.sin(np.pi * t / seconds)) * (1 - 0.18 * t / seconds)
-        phase = 2 * np.pi * np.cumsum(pitch) / RATE
-        voice = sum(np.sin(k * phase) * (np.exp(-((k * high - 1250) / 520) ** 2) + 0.6 * np.exp(-((k * high - 2500) / 600) ** 2) + 0.1)
-                    for k in range(1, 14))
-        voice *= (1 + 0.35 * np.sin(2 * np.pi * 62 * t)) * np.sin(np.pi * np.minimum(1, t / seconds)) ** 0.4
-        lay(quack, voice, at)
-    save("quack", close(quack, 0.6))
-
-    gurgle = np.zeros(int(1.3 * RATE))
-    for i in range(26):
-        at = 1.05 * (i / 26) ** 0.8
-        start = dice.uniform(180, 420) * (1 + at * 0.7)
-        lay(gurgle, fade(sweep(0.12, start, start * 1.9, 16), 0.03), at, dice.uniform(0.35, 1) * (1.1 - at * 0.7))
-    lay(gurgle, fade(noise(1.2, 150, 900), 0.4, 0.05), 0, 0.25)
-    save("gurgle", close(gurgle, 0.6))
-
-    for name, steps, gap in (("gold", (12, 16, 19, 24, 28), 0.055), ("full", (7, 12, 16), 0.07), ("start", (0, 7, 12), 0.11),
-                             ("streak", (19,), 0.1), ("lost", (3, -2), 0.12)):
-        sound = np.zeros(int((gap * len(steps) + 1.3) * RATE))
-        for i, step in enumerate(steps):
-            lay(sound, pluck(note(step), 1.3, 0.8), gap * i, 0.8)
-        save(name, close(sound, 0.55))
-    ending = np.zeros(int(3.2 * RATE))
-    for at, step in ((0, 0), (0.14, 4), (0.28, 7), (0.42, 12), (0.72, 9), (0.86, 12), (1.0, 16), (1.0, 7), (1.0, 0), (1.0, 24)):
-        lay(ending, pluck(note(step), 2.0, 0.7), at, 0.6)
-    save("over", close(ending, 0.7))
-    save("tick", close(fade(np.sin(2 * np.pi * 980 * time(0.12)), 0.014, 0.001), 0.4))
-    save("click", close(fade(np.sin(2 * np.pi * 620 * time(0.1)) + 0.4 * noise(0.1, 800, 4000), 0.012, 0.001), 0.4))
+def step_hard():
+    return steps(SNEAKERS, (0.97, 1.70, 2.44, 3.53, 4.65, 5.76, 7.62, 12.17), 0.2, 90, 4200, 0.12)
 
 
-def pond():
-    seconds = 20
-    t = time(seconds)
-    whole = np.zeros((len(t), 2))
-    for side in (0, 1):
-        # The spectrum of the noise repeats with the length of the loop, and so do the swells.
-        breeze = noise(seconds, 180, 700) * (0.6 + 0.4 * np.sin(2 * np.pi * (2 * t / seconds + 0.3 * side)))
-        lap = noise(seconds, 350, 1500) * (0.5 + 0.5 * np.sin(2 * np.pi * (9 * t / seconds + 0.2 * side))) ** 3
-        whole[:, side] = breeze * 0.16 + lap * 0.14
-    for _ in range(46):
-        at, start, left = dice.uniform(0, seconds), dice.uniform(300, 700), dice.uniform(0.2, 0.8)
-        drop = fade(sweep(0.1, start, start * 1.7, 18), 0.022)
-        lay_round(whole[:, 0], drop, at, 0.07 * left)
-        lay_round(whole[:, 1], drop, at, 0.07 * (1 - left))
-    for at, base, left, calls in ((2.2, 3300, 0.8, 4), (7.1, 4100, 0.25, 6), (11.6, 3000, 0.6, 3), (15.8, 3900, 0.15, 5), (18.1, 3300, 0.8, 3)):
-        for i in range(calls):
-            chirp = sweep(0.11, base * 1.25, base * dice.uniform(0.85, 1.0), 26) * np.sin(np.pi * np.linspace(0, 1, int(0.11 * RATE))) ** 2
-            lay_round(whole[:, 0], chirp, at + i * 0.17, 0.05 * left)
-            lay_round(whole[:, 1], chirp, at + i * 0.17, 0.05 * (1 - left))
-    save("pond", whole / np.abs(whole).max() * 0.4, ogg=True)
+def step_wood():
+    return steps(WOOD, (0.53, 2.90, 4.12, 5.32, 6.53, 9.92, 12.19, 13.41), 0.22, 90, 5500, 0.06, main=0.6)
 
 
-def music():
-    beat = 60 / 104 / 2
-    chords = [(0, 7, 12, 16), (-3, 4, 12, 16), (5, 9, 12, 17), (7, 11, 14, 19)] * 2
-    chords[6:] = [(5, 9, 14, 17), (7, 11, 14, 17)]
-    tune = [16, None, 19, None, 21, 19, 16, None, 12, None, 16, None, 19, 16, 14, None, 17, None, 21, None, 24, 21, 17, None, 19, None, 17, 14, 11,
-            None, 14, None, 16, None, 19, None, 24, None, 23, 19, 21, None, 19, None, 16, 12, 14, None, 17, 21, None, 17, 14, None, 17, None, 19, None,
-            None, 14, 11, None, None, None]
-    whole = np.zeros((int(beat * 8 * len(chords) * RATE), 2))
-    for bar, chord in enumerate(chords):
-        for i, voice in enumerate((0, 2, 1, 3, 2, 1, 3, 2)):
-            sound = pluck(note(chord[voice] - (12 if voice == 0 else 0)), 1.5, 0.35)
-            at = (bar * 8 + i) * beat + dice.uniform(0, 0.008)
-            lay_round(whole[:, 0], sound, at, 0.2)
-            lay_round(whole[:, 1], sound, at, 0.13)
-        for i in range(8):
-            step = tune[bar * 8 + i]
-            if step is not None:
-                sound = pluck(note(step + 12), 1.4, 0.7)
-                at = (bar * 8 + i) * beat + dice.uniform(0, 0.01)
-                lay_round(whole[:, 0], sound, at, 0.13)
-                lay_round(whole[:, 1], sound, at, 0.21)
-            if i % 2:
-                brush = fade(noise(0.09, 3500, 9000), 0.02)
-                lay_round(whole[:, i // 2 % 2], brush, (bar * 8 + i) * beat, 0.035)
-    save("music", whole / np.abs(whole).max() * 0.5, ogg=True)
+def step_metal():
+    return steps(METAL, (0.59, 1.10, 1.61, 2.19, 2.69, 3.27, 3.76, 5.00), 0.28, 100, 4800, 0.08)
+
+
+def landing(feet, weight, whoosh):
+    """Both feet, never at exactly the same time, then the clothes that keep falling."""
+    return level(mix((0, feet), (0.003, thump(120, 48, 0.07, 0.3) * weight), (0.03, whoosh)), LAND_LEVEL)
+
+
+def rustle(i, loudness):
+    spans = ((2.80, 3.40), (4.02, 4.55), (5.10, 5.65))
+    return level(piece(JACKET_WHOOSH, *spans[i % 3], low=220, high=7000), loudness)
+
+
+def land_hard():
+    for i, (first, second) in enumerate(((0.67, 2.16), (2.16, 0.67), (0.67, 0.67))):
+        feet = mix((0, level(softened(hit(SNEAKER_JUMPS, first, 0.34, 70, 5000)), 0.2)),
+                   (0.018 + 0.007 * i, resample(level(hit(SNEAKER_JUMPS, second, 0.3, 55, 5000), 0.09), 0.92 + 0.06 * i)))
+        yield landing(feet, 0.3, rustle(i, 0.035))
+
+
+def land_wood():
+    for i, (first, second) in enumerate(((4.12, 9.92), (13.41, 4.12), (9.92, 13.41))):
+        feet = mix((0, resample(level(softened(hit(WOOD, first, 0.34, 80, 5500, 0.6), 0.3), 0.2), 0.86)),
+                   (0.024, level(hit(WOOD, second, 0.3, 80, 5000, 0.6), 0.1)))
+        yield landing(feet, 0.3, rustle(i, 0.035))
+
+
+def land_metal():
+    for i, near in enumerate((3.00, 4.53, 9.02)):
+        feet = mix((0, level(softened(hit(METAL_HEAVY, near, 0.6, 110, 5000), 0.25), 0.2)),
+                   (0.022, level(hit(METAL, (1.10, 3.76, 5.00)[i], 0.25, 90, 5000), 0.08)))
+        yield landing(feet, 0.2, rustle(i, 0.035))
+
+
+def jump():
+    """The shoe pushes off, the jacket follows."""
+    for i, scuff in enumerate((0.36, 1.82, 0.36)):
+        push = resample(level(hit(SNEAKER_JUMPS, scuff, 0.16, 200, 6500), 0.07), 1.0 + 0.08 * i)
+        yield mix((0, push), (0.002, thump(150, 80, 0.035, 0.16) * 0.14), (0.0, rustle(i, 0.075)))
+
+
+def crouch():
+    for begin, end in ((0.28, 0.80), (3.55, 3.98), (5.98, 6.55)):
+        yield level(piece(JACKET, begin, end, low=200, high=6500, speed=1.35), 0.06)
+
+
+def stand():
+    for begin, end in ((1.92, 2.40), (4.70, 5.05), (13.02, 13.60)):
+        yield level(piece(JACKET, begin, end, low=260, high=7500, speed=1.55), 0.055)
+
+
+def slide_start():
+    for i, (begin, end) in enumerate(((1.52, 1.83), (2.47, 2.81))):
+        scuff = level(piece(SHOE_SCUFFS, begin, end, low=250, high=5500), 0.13)
+        yield mix((0, level(softened(hit(SNEAKERS, (2.44, 5.76)[i], 0.18, 90, 4200)), 0.1)), (0.0, thump(130, 60, 0.06, 0.25) * 0.24),
+                  (0.0, scuff), (0.03, rustle(i, 0.06)))
+
+
+def dodge():
+    for i, (begin, end) in enumerate(((0.02, 0.50), (1.45, 1.95), (6.22, 6.75))):
+        air = level(piece(JACKET_WHOOSH, begin, end, low=260, high=8000, speed=1.3), 0.15)
+        push = level(softened(hit(SNEAKERS, (3.53, 7.62, 12.17)[i], 0.16, 90, 4200)), 0.08)
+        yield mix((0, push), (0.0, thump(140, 75, 0.04, 0.18) * 0.16), (0.0, air))
+
+
+def climb():
+    """One hand, the other hand, and the clothes while the body is pulled up."""
+    for i, (first, second) in enumerate(((9.80, 16.75), (19.22, 10.78), (16.75, 19.97))):
+        begin = (14.30, 15.10, 16.00)[i]
+        pull = level(piece(JACKET, begin, begin + 0.62, low=200, high=6500, speed=1.2), 0.05)
+        yield mix((0, level(softened(hit(HANDS, first, 0.16, 110, 4500), 0.3), 0.11)), (0.055 + 0.012 * i, level(softened(hit(HANDS, second, 0.15, 110, 4000), 0.3), 0.08)),
+                  (0.0, thump(110, 65, 0.04, 0.16) * 0.12), (0.05, pull))
+
+
+def slide_loop():
+    """A sole on the floor without beginning or end: short grains from the even parts of the recording, laid in a ring."""
+    seconds, grain = 3.0, 0.5
+    count, size = int(seconds * RATE), int(grain * RATE)
+    whole = band(recording(SHOE_SLIDING), 170, 4800)
+    whole = whole / envelope(whole, 0.1)
+    window = np.sin(np.linspace(0, np.pi, size, endpoint=False))
+    ring = np.zeros(count)
+    for at in range(0, count, size // 2):
+        first, last = ((3.35, 4.80), (5.25, 6.20))[dice.integers(2)]
+        begin = int(dice.uniform(first, last - grain) * RATE)
+        np.add.at(ring, (at + np.arange(size)) % count, whole[begin:begin + size] * window)
+    yield level(np.tanh(ring / 2.5), 0.1)
+
+
+SOUNDS = (step_hard, step_wood, step_metal, land_hard, land_wood, land_metal, jump, crouch, stand, slide_start, slide_loop, dodge, climb)
+
+
+def main():
+    wanted = set(sys.argv[1:])
+    unknown = wanted - {make.__name__ for make in SOUNDS}
+    if unknown:
+        sys.exit(f"There is no sound called {', '.join(sorted(unknown))}. There are: {', '.join(m.__name__ for m in SOUNDS)}")
+    OUT.mkdir(parents=True, exist_ok=True)
+    for make in SOUNDS:
+        # Drawn for all, so that a sound comes out the same when it is made alone.
+        variations = list(make())
+        if wanted and make.__name__ not in wanted:
+            continue
+        for i, sound in enumerate(variations):
+            save(make.__name__ if len(variations) == 1 else f"{make.__name__}_{i + 1}", sound)
+        print(f"{make.__name__}: {len(variations)}")
 
 
 if __name__ == "__main__":
-    shots()
-    pond()
-    music()
-    print(f"Made {', '.join(sorted(made)) or 'nothing'} in {OUT}")
-    if wanted - made:
-        sys.exit(f"There is no sound called {', '.join(sorted(wanted - made))}")
+    main()
