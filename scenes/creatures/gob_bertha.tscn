@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/gob_bertha.glb" id="1_model"]
+[ext_resource type="Script" path="res://src/creatures/creature.gd" id="2_script"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_gob_bertha"]
+radius = 0.62
+height = 1.45
+
+[node name="GobBertha" type="CharacterBody3D"]
+collision_mask = 3
+script = ExtResource("2_script")
+title = "Bertha and Mrs. Crumb"
+species = "Gob with lodger"
+world = "Leasehold"
+about = "No pets, no shoes, and no yawning after ten."
+turning_bones = Dictionary[StringName, float]({
+&"stalk": 0.5,
+&"lodger_head": 1.2
+})
+eye_bones = Array[StringName]([&"eye.R", &"eye.L", &"lodger_eye.R", &"lodger_eye.L"])
+roaming_eyes = Array[StringName]([&"eyeDaisy2", &"eyeDaisy5", &"eyeX1", &"eyeX2", &"eyeX3"])
+most_turn = 40.0
+most_nod = 20.0
+most_tilt = 8.0
+stride = 0.55
+pace = 0.275
+carried = Dictionary[NodePath, StringName]({
+NodePath("Lamp1"): &"uvula",
+NodePath("Lamp2"): &"tongue"
+})
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.725, 0)
+shape = SubResource("CapsuleShape3D_gob_bertha")
+
+[node name="Lamp1" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.06, 0.725, -0.02)
+light_color = Color(1, 0.6902, 0.4, 1)
+light_energy = 0.35
+light_specular = 0.6
+omni_range = 1.2
+
+[node name="Lamp2" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1384, 0.9014, -0.5285)
+light_color = Color(1, 0.851, 0.6275, 1)
+light_energy = 0.16
+light_specular = 0.6
+omni_range = 0.7

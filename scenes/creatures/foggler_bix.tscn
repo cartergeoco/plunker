@@ -1,0 +1,37 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/foggler_bix.glb" id="1_model"]
+[ext_resource type="Script" path="res://src/creatures/creature.gd" id="2_script"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_foggler_bix"]
+radius = 0.34
+height = 1.6
+
+[node name="FogglerBix" type="CharacterBody3D"]
+collision_mask = 3
+script = ExtResource("2_script")
+title = "Bix"
+species = "Foggler"
+world = "Soup"
+about = "Too short for the fog. Sees everything, up one drain pipe."
+turning_bones = Dictionary[StringName, float]({
+&"neck5": 0.14,
+&"neck6": 0.14,
+&"neck7": 0.14,
+&"neck8": 0.14,
+&"head": 0.44
+})
+eye_bones = Array[StringName]([&"eye.L"])
+roaming_eyes = Array[StringName]([&"eye.P", &"eye.W"])
+most_turn = 65.0
+most_nod = 26.0
+most_tilt = 9.0
+stride = 0.36
+pace = 0.337
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+shape = SubResource("CapsuleShape3D_foggler_bix")

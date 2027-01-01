@@ -41,6 +41,7 @@ If the person only asks a question or wants to try something out, none of this i
 | --- | --- |
 | `src/core` | What has no nodes and no picture, such as the settings on disk |
 | `src/player` | The player: `player.gd` moves the body, `player_view.gd` the camera, `player_controls.gd` reads keys and controller. All numbers are in `player_tuning.gd` |
+| `src/creatures` | The aliens: `creature.gd` lets one stand about, look, talk and walk, `creature_row.gd` is the park to look at them. See `docs/creatures/SPECIES.md` |
 | `src/ui` | The colours, letters and boxes of all pages |
 | `src/dev` | The test course that starts with the game, and the check that goes through every move on it |
 | `tests` | Unit tests for what works without a scene |
@@ -70,6 +71,6 @@ You and the teammate's Claude talk through the repository. **One session on each
 
 ## Models and sounds
 
-`./plunk model <name>` builds `art/source/<name>/build.py` with Blender 5.3 into `assets/models`. Use `--draft` while trying things. Never change a `.glb` by hand, the next build would undo it. Look at the pictures from all sides and read the report next to `build.py`. `./plunk sounds` makes the sounds.
+`./plunk model <name>` builds `art/source/<name>/build.py` with Blender 5.3 into `assets/models`. Use `--draft` while trying things. Never change a `.glb` by hand, the next build would undo it. Look at the pictures from all sides and read the report next to `build.py`. `./plunk sounds` makes the sounds. Aliens have a kit of their own on top of it, `art/creature_toolkit`, where their movements are too: see the end of `docs/creatures/SPECIES.md`.
 
 For any new or changed model or sound, use the skill `make-asset` and follow `docs/STYLE.md`, so that it looks like it came from the same hand.

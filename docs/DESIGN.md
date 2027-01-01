@@ -1,6 +1,6 @@
 # The game
 
-A first-person game that moves like High On Life: smooth, with some weight and physics, but direct and traditional. What the game is about is still open. So far there is the player and a course to try it on.
+A first-person game that moves like High On Life: smooth, with some weight and physics, but direct and traditional. What the game is about is still open. So far there is the player, a course to try it on, and fifteen aliens from five worlds.
 
 ## Moving
 
@@ -24,6 +24,12 @@ The player is 1.8 m tall, with the eyes at 1.65 m. The hands hang on `HandsMount
 | `player_arms.tscn` | The arms in front of the camera. They swing with the steps, and after a while of standing still the player looks at the gloves |
 | `player_body.tscn` | The rest of the player: seen when looking down, and in the shadow. The steps fit the ground at every speed. With `first_person` off, the whole figure shows |
 | `gubb.tscn` | Gubb, a swamp plumber. His head and eyes follow whoever is near, he waves once and then moves his mouth. `talk(seconds)` makes him speak, there is no voice yet |
+
+## Aliens
+
+Five species, three of each, in `scenes/creatures`. Each one looks at whoever comes near, says hello once, mumbles, walks after somebody, can be poked and has one trick. Who they are, how to put one into a level and how to make another one: [SPECIES.md](creatures/SPECIES.md).
+
+To walk around and look at them, open `scenes/creatures/park.tscn` in the editor and press F6 (Cmd+R on a Mac).
 
 ## Look
 
