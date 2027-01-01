@@ -57,6 +57,7 @@ func _run() -> void:
 	await _loose_things()
 	await _walls()
 	await _pausing()
+	await _sounding()
 	# The pictures are of the moves above.
 	if _shots.is_empty():
 		await _wandering()
@@ -65,6 +66,7 @@ func _run() -> void:
 		print("MOVEMENT OK  %s, %s" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()])
 	else:
 		printerr("MOVEMENT FAILED:\n  ", "\n  ".join(_problems))
+	await _course.audio.fall_silent()
 	get_tree().quit(0 if _problems.is_empty() else 1)
 
 
@@ -419,6 +421,96 @@ func _pausing() -> void:
 	await _ticks(2)
 	_is(_player.global_position.distance_to(_course.start.global_position) < 0.1 and _player.speed() < 0.1, "starting again starts at the start")
 	_want.clear()
+
+
+## Every move is heard, once, and on the right ground.
+func _sounding() -> void:
+	var audio: PlayerAudio = _course.audio
+	var heard: Array[StringName] = []
+	var loudness: Dictionary[StringName, float] = {}
+	var listen: Callable = func(sound: StringName, volume: float) -> void:
+		heard.append(sound)
+		loudness[sound] = volume
+	audio.played.connect(listen)
+
+	await _place(Vector3(0.0, 0.0, 30.0))
+	heard.clear()
+	_want.move = Vector2(0.0, 1.0)
+	await _ticks(120)
+	_heard(heard, {&"step_hard": 5}, "two seconds of walking")
+	var walking: float = loudness.get(&"step_hard", 0.0)
+	_want.sprint = true
+	await _ticks(60)
+	_is(loudness.get(&"step_hard", 0.0) > walking + 2.0, "sprinting is louder than walking")
+	_want.clear()
+	await _ticks(30)
+	heard.clear()
+	await _ticks(60)
+	_heard(heard, {}, "standing still")
+	_want.crouch = true
+	_want.move = Vector2(0.0, 1.0)
+	await _ticks(120)
+	_is(loudness.get(&"step_hard", 0.0) < walking - 4.0, "crouching is quieter than walking")
+	_want.clear()
+	await _ticks(20)
+	_is(heard.count(&"crouch") == 1 and heard.count(&"stand") == 1, "going down and up again are heard once: %s" % [heard])
+
+	await _place(Vector3(0.0, 0.0, 25.0))
+	heard.clear()
+	_want.jump = true
+	_want.jump_held = true
+	await _ticks(60)
+	_heard(heard, {&"step_hard": 1, &"jump": 1, &"land_hard": 1}, "a jump")
+	_want.clear()
+	heard.clear()
+	_want.dodge = true
+	await _ticks(40)
+	_heard(heard, {&"dodge": 1}, "a dodge")
+	_want.clear()
+
+	await _place(Vector3(0.0, 0.0, 10.0))
+	_want.move = Vector2(0.0, 1.0)
+	_want.sprint = true
+	await _until(func() -> bool: return _player.global_position.z < 4.0, 90)
+	heard.clear()
+	_want.dodge = true
+	await _ticks(12)
+	_heard(heard, {&"slide_start": 1}, "a slide")
+	_is(audio.is_scraping(), "the sole scrapes during the slide")
+	_want.clear()
+	await _until(func() -> bool: return _player.state != Player.State.SLIDE, 150)
+	await _ticks(15)
+	_is(not audio.is_scraping(), "the scraping ends with the slide")
+
+	# The 1.5 m ledge.
+	await _place(Vector3(16.0, 0.0, 3.0))
+	_want.move = Vector2(0.0, 1.0)
+	await _until(func() -> bool: return _player.global_position.z < 0.4, 90)
+	heard.clear()
+	_want.jump = true
+	_want.jump_held = true
+	await _until(func() -> bool: return _player.state == Player.State.CLIMB, 60)
+	_want.move = Vector2.ZERO
+	await _ticks(50)
+	_heard(heard, {&"step_hard": 2, &"jump": 1, &"climb": 1}, "a climb")
+	_want.clear()
+
+	for place: Vector3 in [Vector3(-12.0, 2.0, -3.5), Vector3(-17.0, 2.0, -3.5)]:
+		var ground: String = "wood" if place.x > -15.0 else "metal"
+		await _place(place)
+		heard.clear()
+		_want.jump = true
+		await _ticks(50)
+		_heard(heard, {StringName("step_" + ground): 1, &"jump": 1, StringName("land_" + ground): 1}, "a jump on " + ground)
+		_want.clear()
+	audio.played.disconnect(listen)
+
+
+func _heard(sounds: Array[StringName], wanted: Dictionary[StringName, int], what: String) -> void:
+	var counts: Dictionary[StringName, int] = {}
+	for sound: StringName in sounds:
+		counts[sound] = counts.get(sound, 0) + 1
+	_is(counts == wanted, "%s sounds like %s instead of %s" % [what, counts, wanted])
 
 
 ## Random presses for a few minutes. Whatever happens, the player stays in the world and out of the walls.
