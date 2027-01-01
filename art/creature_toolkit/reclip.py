@@ -1,9 +1,9 @@
-"""Puts new movements into a finished creature, without sculpting it again. Takes less than a minute and little memory:
+"""Puts new movements and new paint into a finished creature, without sculpting it again. Takes less than a minute and little memory:
 
     blender -b --python art/creature_toolkit/reclip.py -- foggler_bix
 
-Takes the rig that the last full build of it left behind on this computer, makes all clips of moves/<name>.py again and writes
-assets/models/<name>.glb. If shape, bones, weights or colours have changed since, `./plunk model <name>` has to run again instead.
+Takes the rig that the last full build of it left behind on this computer, paints it as skins/<name>.py says, makes all clips of moves/<name>.py
+again and writes assets/models/<name>.glb. If shape, bones, weights or materials have changed since, `./plunk model <name>` has to run again instead.
 --test: writes into the folder for temporary files, and leaves assets/models as it is."""
 import shutil
 import sys
@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import last_rig  # noqa: E402
+import paint  # noqa: E402
 from creature import *  # noqa: E402
 import creature  # noqa: E402
 
@@ -26,6 +27,7 @@ if missing:
     raise SystemExit(f"{name} still needs the clips {', '.join(missing)}")
 if rig.animation_data:
     rig.animation_data_clear()
+paint.apply(name, rig, who.bones)
 faults = creature._all_clips(rig, who.bones, clips)
 kit._lap("animations")
 glb = Path(tempfile.gettempdir()) / f"{name}.glb"

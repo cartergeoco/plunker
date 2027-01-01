@@ -806,7 +806,7 @@ def more_veins(who, side, seed, color="#a80f1c"):
 
 who = Gordo(width=1.55, height=1.45, gape=0.68, sag=0.35, eyes=(0.150, 0.170), lids=(0.75, 0.60), tone="#85822a", vein="#d2202f", seed=3, lamp=False,
             shine="#ff3f9f",
-            drool=0.6, feelers=5, gaps=(4, 5), clear=(-0.24, 0.12), sac_colors=("#d10f6a", "#0a86b8"))
+            drool=0.6, feelers=5, gaps=(4, 5), clear=(-0.24, 0.12), sac_colors=("#6a1a96", "#9b8e03"))
 more_veins(who, ".R", 1)
 more_veins(who, ".L", 2)
 # the game has one strength for all

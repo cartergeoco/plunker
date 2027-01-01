@@ -229,7 +229,9 @@ to hurry walks with quicker steps, so the feet never slide as long as `stride` i
    `fogglers.py`. You give it numbers for size, lean and lids, and add what only this one has.
 3. `art/creature_toolkit/moves/<species>_<name>.py`: the function `clips(who)` returns the six movements. `all_fogglers.py` and the others make them
    for the shared body. Change what this one does differently, and write its trick.
-4. Build it, look at it from all sides, and build it again:
+4. `art/creature_toolkit/skins/<species>_<name>.py`, only if it needs one: `paint(skin)` paints over the finished skin, such as the bruises of Slab
+   and the rust on the pipe of Bix. See `paint.py` next to it.
+5. Build it, look at it from all sides, and build it again:
 
 | Command | What you get |
 | --- | --- |
@@ -237,8 +239,9 @@ to hurry walks with quicker steps, so the feet never slide as long as `stride` i
 | `./plunk model <name> --draft` | Small textures, bones and movements |
 | `blender -b --python art/creature_toolkit/rehearse.py -- <name> walk trick` | The movements as rows of pictures, on the bones of the last draft |
 | `./plunk model <name>` | The finished model in `assets/models`, after 4 to 6 minutes |
+| `blender -b --python art/creature_toolkit/reclip.py -- <name>` | New movements and new paint in the finished model, without building it again. Less than a minute |
 
-5. `scenes/creatures/<species>_<name>.tscn`: copy one of the same species, and change the name, the line about it, the capsule, the bones, the eyes,
+6. `scenes/creatures/<species>_<name>.tscn`: copy one of the same species, and change the name, the line about it, the capsule, the bones, the eyes,
    `stride` and `pace`. Put it into the park, and its name into `tests/unit/test_creatures.gd`.
 
 What to keep an eye on:

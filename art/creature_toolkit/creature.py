@@ -23,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "toolkit"))
 import character
 import kit
+import paint
 import rescue
 import sculpt
 from character import *
@@ -608,12 +609,13 @@ def _plain(x):
 
 
 def _animate(rig, bones, clips):
-    """Before the movements go in, the rig is put aside: light mesh, skeleton, weights and pictures."""
+    """Before the movements go in, the skin is painted over, and the rig is put aside: light mesh, skeleton, weights and pictures."""
     if _on_stage:
         for ob in [o for o in bpy.data.objects if o.type == "MESH" and o.parent is not rig]:
             bpy.data.objects.remove(ob)
         bpy.data.orphans_purge(do_recursive=True)
         bpy.ops.file.pack_all()
+        paint.apply(_on_stage["name"], rig, bones)
         RIGS.mkdir(exist_ok=True)
         where = RIGS / _on_stage["name"]
         bpy.ops.wm.save_as_mainfile(filepath=f"{where}.blend", copy=True, compress=False)
@@ -670,7 +672,8 @@ class Being:
         who.bones.update(chain("tie", ...))
         who.finish("foggler_wendell")
 
-    The movements are in moves/foggler_wendell.py, next to this file: def clips(who): return {"idle": Clip(8, idle), ...}"""
+    The movements are in moves/foggler_wendell.py, next to this file: def clips(who): return {"idle": Clip(8, idle), ...}
+    What is painted over the finished skin is in skins/<name>.py, if there is something: see paint.py."""
 
     NEEDED = ("idle", "walk", "talk", "greet", "hit", "trick")
     backdrop = "#6f8f8a"
