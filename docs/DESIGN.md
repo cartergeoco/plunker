@@ -1,27 +1,26 @@
 # The game
 
-One idea: a throw that you feel. You hold, the mortar's charge rises and falls, you let go, and the apple takes its time to come down on something that has moved in the meantime.
+A first-person game that moves like High On Life: smooth, with some weight and physics, but direct and traditional. What the game is about is still open. So far there is the player and a course to try it on.
 
-A round takes 75 seconds. Buckets drift across the pond on lanes at different distances and speeds.
+## Moving
 
-| Target | A catch | Apples to fill it | Notes |
-| --- | --- | --- | --- |
-| Oak bucket | 10 | 3 | Wide and slow |
-| Tin pail | 25 | 2 | Smaller and quicker |
-| Golden pail | 75 | 1 | Comes by at set times. Adds 5 seconds |
-| Duck | -20 | | Ends the streak |
+| Move | How it behaves |
+| --- | --- |
+| Walk, sprint, crouch | 5, 8 and 2.6 m/s. Sprinting only goes forward |
+| Jump | 1.25 m high, lower if the button is only tapped. It still counts just after an edge and just before landing |
+| Slide | Out of a sprint, about 7 m on even ground and on and on downhill. Jumping out of it keeps the speed |
+| Dodge | A short burst in any direction, once in the air |
+| Climb | Run and jump at a ledge. It reaches up to 2.5 m |
+| Loose things | Light ones are shoved away, heavy ones resist, and a plank tips under the player's weight |
 
-- Each catch in a row raises the multiplier, up to 5 times. A miss ends the streak.
-- The catch that fills a bucket counts double.
-- An apple that hits a rim bounces off it, and may still drop in.
-- Medals at 250, 700 and 1300 points.
+Steps up to 0.35 m are walked over, slopes up to 46 degrees too. All numbers are in `src/player/player_tuning.gd` and can be changed in the inspector of `scenes/player.tscn`. The check walks the course and compares every move with them.
 
-All numbers are in `src/core/tuning.gd`. The unit tests let a steady and a shaky player play whole rounds, so a change that makes the medals too easy or out of reach fails the checks.
+The player is 1.8 m tall, with the eyes at 1.65 m. The hands hang on `HandsMount` below the camera, the body on `BodyMount` at the feet.
 
 ## Look
 
-Late afternoon, warm wood against teal water. Everything the player needs is brighter or more saturated than the scenery: apples are red, the golden pail shines, the duck is yellow. The palette is in `art/toolkit/plunker.py` and `src/ui/look.gd`.
+Soft, brushed surfaces and round edges, strange creatures in realistic light. See [STYLE.md](STYLE.md).
 
 ## Speed
 
-60 frames per second at 1080p on a computer with integrated graphics, with less than 200 draw calls. A computer without Vulkan, Metal or Direct3D 12 falls back to OpenGL.
+60 frames per second at 1080p on a computer with integrated graphics. A computer without Vulkan, Metal or Direct3D 12 falls back to OpenGL.

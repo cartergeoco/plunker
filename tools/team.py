@@ -5,7 +5,7 @@
   plunk status           where you stand, and what the other one is changing right now
   plunk sync             brings in what is new on main (and on your branch), without losing your changes
   plunk start <topic>    a new branch from the newest main, for one piece of work
-  plunk check            everything that GitHub will check: rules, import, tests, a played round
+  plunk check            everything that GitHub will check: rules, import, tests, every move of the player
   plunk hand-in [title]  sync, check, push and open a pull request
   plunk lock <file>      tells the other one that you are changing a scene or model; plunk unlock, plunk locks
 
@@ -417,7 +417,7 @@ def status(brief=False):
 def tell(message, automatic=False):
     """Adds a message to the board and pushes it. If the other one was quicker, it goes behind theirs."""
     if not message.strip():
-        raise Stop('Say something: plunk tell "I am changing the pond, back in an hour"')
+        raise Stop('Say something: plunk tell "I am changing the jump, back in an hour"')
     where = f"[{branch()}, {'Windows' if WINDOWS else 'Mac'}]"
     empty = run("git", "hash-object", "-t", "tree", "-w", "--stdin", quiet=True, input="").stdout.strip()
     for _ in range(5):
@@ -614,7 +614,8 @@ def check():
     editor = godot()
     jobs = {
         "tests": [editor, "--headless", "--path", ROOT, "-s", "res://tests/run_tests.gd"],
-        "played round": [editor, "--headless", "--path", ROOT, "--", "--smoke"],
+        # A fixed clock lets it run as fast as the computer can, and the same way each time.
+        "player moves": [editor, "--headless", "--path", ROOT, "--fixed-fps", "60", "--", "--check"],
     }
     results = {}
 
@@ -659,8 +660,9 @@ def build(smoke=False, shots=None, software=False):
         # Without a graphics card every picture takes long. So: the light renderer, a small window, and a clock that
         # goes on by a tenth of a second with each picture, however long that took.
         light = ["--rendering-method", "gl_compatibility", "--rendering-driver", "opengl3_angle", "--fixed-fps", "10"]
-        run(program, "--resolution", "640x360" if software else "1280x720", *(light if software else []),
-            "--audio-driver", "Dummy", "--", "--smoke", *extra, timeout=400)
+        quick = ["--fixed-fps", "60", "--disable-vsync"]
+        run(program, "--resolution", "640x360" if software else "1280x720", *(light if software else quick),
+            "--audio-driver", "Dummy", "--", "--check", *extra, timeout=400)
     if MAC:
         shutil.rmtree(folder / "unpacked")
 

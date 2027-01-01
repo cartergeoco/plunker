@@ -60,7 +60,7 @@ jobs:
         run: ${{ matrix.bare }} ./plunk setup
       - name: Git finds LFS by itself, as in the hooks
         run: ${{ matrix.bare }} git lfs ls-files > .git/lfs-files
-      - name: Rules, import, tests and a played round
+      - name: Rules, import, tests and every move
         run: ./plunk check
       - name: Nothing in the repository was changed by that
         run: |
@@ -69,7 +69,7 @@ jobs:
           test -z "$(git status --porcelain)"
 
       # The Windows machines have no graphics card, the Macs draw with Metal.
-      - name: Export the game and play it
+      - name: Export the game and go through every move
         run: ./plunk build --smoke --shots=screenshots ${{ matrix.extra }}
       - name: Keep the pictures
         if: always()
