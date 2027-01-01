@@ -4,6 +4,7 @@ import sys
 from types import SimpleNamespace
 
 import creature
+import paint
 from creature import Bone, V, bpy, character, kit
 
 
@@ -25,6 +26,7 @@ def load(name, full=False):
     bpy.context.scene.render.fps = character.FPS
     with bpy.data.libraries.load(str(folder / f"{name}.blend")) as (there, here):
         here.objects = there.objects
+        here.images = [i for i in there.images if i.startswith(paint.BARE)]          # nothing uses them, so they would stay behind
     for ob in here.objects:
         bpy.context.scene.collection.objects.link(ob)
     bpy.context.view_layer.update()
